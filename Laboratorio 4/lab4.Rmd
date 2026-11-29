@@ -6,7 +6,7 @@ output: pdf_document
 header-includes:
   - \usepackage[italian]{babel}
   - \usepackage{titling}
-  - \setlength{\droptitle}{-2cm}
+  - \setlength{\droptitle}{-1cm}
   - \pretitle{\vspace{-1cm}\begin{center}\LARGE}
   - \posttitle{\end{center}\vspace{-0.4cm}}
   - \preauthor{\begin{center}\large}
@@ -44,7 +44,7 @@ var_fit <- VAR(train_diff, p = 2, type = "const")
 
 L'analisi è condotta sul sistema economico italiano composto da **Esportazioni reali**, **Vendite al dettaglio** e **Produzione Industriale**. In continuità con i laboratori precedenti, si valuta la capacità previsiva del modello multivariato **VAR(2)** sulle differenze logaritmiche confrontandola con quella di modelli univariati **ARIMA**, e la suddivisione dei Laboratori 1–3, che resterà invariata nei laboratori successivi: **training set** 1990 Q1–2016 Q4 (108 livelli, 107 differenze), usato per scegliere e stimare i modelli; **test set** 2017 Q1–2023 Q3 (27 trimestri), usato solo per valutare le previsioni.
 
-I modelli di confronto sono tre ARIMA univariati (scelti solo sul treinig set), uno per ciascuna serie, stimati sulle stesse differenze logaritmiche $\Delta x_t$ del VAR, quindi non si differenzia ulteriormente ($d=0$) e non si aggiungono componenti stagionali perché le serie sono destagionalizzate. Gli ordini sono selezionati con `auto.arima()` (ricerca stepwise che seleziona il modello scegliendo quello con AICc più basso), e poi si è verificato dai grafici delle ACF e delle PACF e con il test di Ljung-Box che i residui fossero white noise. In Tabella 1 si riportano per ogni serie l'ordine scelto, la presenza di costante (e quindi l'enventuale presenza di un drift) e il p-value del test di Ljung-Box sui residui. Si ricorda inoltre che un ARIMA$(p,0,q)$ con media non nulla sulle differenze equivale a un ARIMA$(p,1,q)$ **con drift** sui log-livelli; con media nulla, a un modello **senza drift**.
+I modelli di confronto sono tre ARIMA univariati (adattati sul solo training set), uno per ciascuna serie, stimati sulle stesse differenze logaritmiche $\Delta x_t$ del VAR: non si differenzia quindi ulteriormente ($d=0$) e non si aggiungono componenti stagionali, essendo le serie già destagionalizzate. Gli ordini sono selezionati con `auto.arima()` (ricerca stepwise che seleziona il modello minimizzando l'AICc), e la loro bontà di adattamento è valutata dall'analisi dei grafici delle ACF e delle PACF, verificando attraverso il test di Ljung-Box che i residui risultino White Noise. In Tabella 1 si riportano per ogni serie l'ordine scelto, la presenza di costante (e quindi l'enventuale presenza di un drift) e il p-value del test di Ljung-Box sui residui. Si ricorda inoltre che un ARIMA$(p,0,q)$ con media non nulla sulle differenze equivale a un ARIMA$(p,1,q)$ **con drift** sui log-livelli; con media nulla, a un modello **senza drift**.
 
 ```{r echo=FALSE}
 # Stima modelli ARIMA per ciascuna serie sul training set
@@ -85,7 +85,8 @@ kable(tab_models, caption = "Modelli ARIMA univariati selezionati sul training s
 
 ```
 
-Come mostrato in Tabella 1, si seleziona un modello **ARIMA(1,0,0)** per le Esportazioni, un **ARIMA(0,0,1)** per le Vendite al dettaglio e un **ARIMA(1,0,0)** per la Produzione Industriale. La bontà di adattamento dei modelli viene valutata attraverso le ACF e PACF dei residui. Per le Esportazioni, tutti i coefficienti rientrano nelle bande di confidenza, suggerendo l'assenza di autocorrelazione residua significativa. Per le Vendite al dettaglio, emergono coefficienti significativi al ritardo di 8 trimestri (2 anni), mentre per la Produzione Industriale ai ritardi di 4 e 6 trimestri, in entrambi i casi sia nell'ACF sia nella PACF. Tali evidenze suggeriscono la presenza di una debole stagionalità residua non completamente rimossa, soprattutto per la Produzione Industriale, in linea con quanto emerso nel Laboratorio 2. E anche il test di Ljung–Box non rifiuta l'assenza di autocorrelazione residua per esportazioni e vendite, mentre la rifiuta per la produzione industriale, coerentemente con la debole stagionalità residua già notata nel Laboratorio 2. Si mantengono comunque gli ordini scelti, che non vengono modificati in base ai risultati del test set.Decidiamo quindi di non aggiungere ulteriori ordini agli ARIMA selezionati, in quanto modelli più complessi non fornirebbero un miglioramento sostanziale a fronte di un numero maggiore di parametri.
+Come mostrato in Tabella 1, si seleziona un modello **ARIMA(1,0,0)** per le Esportazioni, un **ARIMA(0,0,1)** per le Vendite al dettaglio e un **ARIMA(1,0,0)** per la Produzione Industriale. Si osservano sotto i grafici delle ACF e PACF dei residui.
+Per le Esportazioni, tutti i coefficienti rientrano nelle bande di confidenza, suggerendo assenza di autocorrelazione residua significativa. Per le Vendite al dettaglio, emergono coefficienti significativi al ritardo di 8 trimestri (2 anni), mentre per la Produzione Industriale ai ritardi di 4 e 6 trimestri, in entrambi i casi sia nell'ACF sia nella PACF. Tali evidenze suggeriscono la presenza di una debole stagionalità residua non completamente rimossa, soprattutto per la Produzione Industriale, in linea con quanto emerso nel Laboratorio 2. A supporto di quest'osservazione, si nota che il test di Ljung–Box non rifiuta l'assenza di autocorrelazione residua per esportazioni e vendite, mentre la rifiuta per la produzione industriale. Si mantengono comunque gli ordini scelti, in quanto modelli più complessi non fornirebbero un miglioramento sostanziale a fronte di un numero maggiore di parametri.
 
 ```{r echo=F, fig.align="center", fig.width=7, fig.height=3.5, out.width="85%"}
 # ACF e PACF dei residui dei modelli ARIMA
@@ -114,7 +115,15 @@ par(mfrow = c(1, 1))
 
 ### Previsioni da origini successive
 
-Per valutare la stabilità delle prestazioni previsive nel tempo, si adotta uno schema a origini mobili con campione crescente (*expanding window*). Si eseguono 20 origini previsive (da 2021 Q3 a 2023 Q3 con orizzonte massimo $H=8$ trimestri (due anni, coerente con la frequenza trimestrale): in tutto 20 $\times$ 8 = 64 previsioni per ciascun modello e variabile ( 20 $\times$ 8 $\times$ 3 $\times$ 2 = 960 in totale), e si valutano gli errori agli orizzonti $h=1,4,8$. Ad ogni origine $T$, i parametri del VAR(2) e dei tre modelli ARIMA vengono ristimati utilizzando esclusivamente le osservazioni disponibili fino a quel trimestre, mantenendo fissi gli ordini identificati sul training set ($p=2$ per il VAR e gli ordini univariati riportati in Tabella 1).
+
+Per valutare la stabilità delle prestazioni previsive nel tempo, si adotta uno schema a origini mobili con campione crescente (*expanding window*). Si eseguono 20 origini previsive (da 2016 Q4 a 2021 Q3) con orizzonte massimo $H=8$ trimestri, cioè due anni,
+
+LUCA GUARDA QUI
+in tutto 20 $\times$ 8 = 64 previsioni per ciascun modello e variabile ( 20 $\times$ 8 $\times$ 3 $\times$ 2 = 960 in totale),
+Ci Serve?
+
+e si valutano gli errori agli orizzonti $h=1,\,4,\,8$.
+Ad ogni origine $T$, i parametri del VAR(2) e dei tre modelli ARIMA vengono ristimati utilizzando esclusivamente le osservazioni disponibili fino a quel trimestre, mantenendo fissi gli ordini identificati sul training set ($p=2$ per il VAR e gli ordini univariati riportati in Tabella 1).
 
 ```{r echo=FALSE}
 # Parametri del ciclo di previsione
@@ -175,7 +184,8 @@ for (r in 1:n_origini) {
 
 ### Scala del confronto e ricostruzione dei log-livelli
 
-Poiché i modelli sono stimati sui tassi di crescita trimestrali (differenze logaritmiche $\Delta x_t$), le previsioni dirette rappresentano le variazioni percentuali attese. Per effettuare un confronto omogeneo tra i modelli e rispetto ai dati effettivi, le previsioni vengono ricondotte alla scala dei **log-livelli** $x_t = \log(y_t)$. Le previsioni delle differenze logaritmiche sono cumulate a partire dall'ultimo log-livello osservato, $\hat x_{T+h|T}=x_T+\sum_{j=1}^{h}\widehat{\Delta x}{T+j|T}$, per entrambi i modelli. Gli errori $e{T,h}=x_{T+h}-\hat x_{T+h|T}$ sono quindi sui *log-livelli*, senza esponenziale: un errore di 0.01 corrisponde circa all'1% del livello.
+
+Poiché i modelli sono stimati sui tassi di crescita trimestrali (differenze logaritmiche $\Delta x_t$), le previsioni dirette rappresentano le variazioni percentuali attese. Per effettuare un confronto omogeneo tra i modelli e rispetto ai dati effettivi, le previsioni vengono ricondotte alla scala dei **log-livelli** $x_t = \log(y_t)$. Le previsioni delle differenze logaritmiche sono cumulate a partire dall'ultimo log-livello osservato, $\hat x_{T+h|T}=x_T+\sum_{j=1}^{h}\widehat{\Delta x}_{T+j|T}$, per entrambi i modelli. Gli errori $e_{T,h}=x_{T+h}-\hat x_{T+h|T}$ sono quindi sui *log-livelli*, senza esponenziale: un errore di 0.01 corrisponde all'1% del livello.
 
 ### Accuratezza (RMSE) e Test di Diebold-Mariano
 
@@ -357,9 +367,9 @@ for (j in 1:n_vars) {
 
 L'analisi integrata dei rapporti RMSE e dei test di Diebold-Mariano evidenzia i seguenti aspetti principali:
 
-1.  **Prevalenza dei modelli univariati ARIMA**: Per tutte e tre le variabili e a quasi tutti gli orizzonti temporali ($h = 1, 4, 8$), il rapporto $\text{RMSE}_{\text{VAR}} / \text{RMSE}_{\text{ARIMA}}$ risulta superiore all'unità (attestandosi attorno a $1.16 - 1.51$ per le Esportazioni, $1.27 - 1.47$ per le Vendite e $1.21 - 1.44$ per la Produzione Industriale). Ciò dimostra che il modello multivariato VAR(2) non offre un incremento di accuratezza puntuale rispetto ai più parsimoniosi modelli benchmark ARIMA.
+1.  **Prevalenza dei modelli univariati ARIMA**: Per tutte e tre le variabili e a tutti gli orizzonti temporali principali ($h = 1, 4, 8$), il rapporto $\text{RMSE}_{\text{VAR}} / \text{RMSE}_{\text{ARIMA}}$ risulta superiore all'unità (attestandosi attorno a $1.16 - 1.51$ per le Esportazioni, $1.27 - 1.47$ per le Vendite e $1.21 - 1.44$ per la Produzione Industriale). Ciò dimostra che il modello multivariato VAR(2) non offre un incremento di accuratezza puntuale rispetto ai più parsimoniosi modelli benchmark ARIMA.
 2.  **Significatività dei test di Diebold-Mariano**: Nonostante i valori di RMSE siano sistematicamente inferiori per i modelli ARIMA, i p-value del test di Diebold-Mariano non consentono di rigettare l'ipotesi nulla di pari accuratezza quadratica attesa ad una soglia del $5\%$. Ciò indica che, data la variabilità degli errori nel test set, la differenza di accuratezza osservata tra VAR e ARIMA non è statisticamente significativa.
-3.  **Impatto delle anomalie e del periodo di valutazione**: Il periodo di test comprende la grave shock economico-sanitario da COVID-19 del 2020. Le oscillazioni estreme registrate durante la pandemia hanno generato errori di previsione elevati in tutti i modelli; tuttavia, la maggiore ricchezza parametrica del VAR(2) ne ha incrementato la varianza campionaria, penalizzandone la capacità di estrapolazione rispetto alla semplicità dei modelli univariati.
+3.  **Impatto delle anomalie e del periodo di valutazione**: Il periodo di test comprende il grave shock economico-sanitario provocato dalla pandemia COVID-19 del 2020. Le oscillazioni estreme registrate durante la pandemia generano errori di previsione elevati in tutti i modelli; tuttavia, la maggiore ricchezza parametrica del VAR(2) ne incrementa la varianza campionaria, penalizzandone la capacità di estrapolazione rispetto alla semplicità dei modelli univariati.
 
 ```{r echo=F}
 # Salvataggio dei risultati per il Laboratorio 6
