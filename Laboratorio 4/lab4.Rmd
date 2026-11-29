@@ -46,7 +46,6 @@ L'analisi è condotta sul sistema economico italiano composto da **Esportazioni 
 
 I modelli di confronto sono tre ARIMA univariati (scelti solo sul treinig set), uno per ciascuna serie, stimati sulle stesse differenze logaritmiche $\Delta x_t$ del VAR, quindi non si differenzia ulteriormente ($d=0$) e non si aggiungono componenti stagionali perché le serie sono destagionalizzate. Gli ordini sono selezionati con `auto.arima()` (ricerca stepwise che seleziona il modello scegliendo quello con AICc più basso), e poi si è verificato dai grafici delle ACF e delle PACF e con il test di Ljung-Box che i residui fossero white noise. In Tabella 1 si riportano per ogni serie l'ordine scelto, la presenza di costante (e quindi l'enventuale presenza di un drift) e il p-value del test di Ljung-Box sui residui. Si ricorda inoltre che un ARIMA$(p,0,q)$ con media non nulla sulle differenze equivale a un ARIMA$(p,1,q)$ **con drift** sui log-livelli; con media nulla, a un modello **senza drift**.
 
-
 ```{r echo=FALSE}
 # Stima modelli ARIMA per ciascuna serie sul training set
 mod_esp  <- auto.arima(train_diff[, "esportazioni"], d = 0, D = 0, seasonal = FALSE)
@@ -115,8 +114,7 @@ par(mfrow = c(1, 1))
 
 ### Previsioni da origini successive
 
-Per valutare la stabilità delle prestazioni previsive nel tempo, si adotta uno schema a origini mobili con campione crescente (*expanding window*). Si eseguono 20 origini previsive (da 2021 Q3 a 2023 Q3 con orizzonte massimo $H=8$ trimestri (due anni, coerente con la frequenza trimestrale): in tutto 20 $\times$ 8 = 64 previsioni per ciascun modello e variabile ( 20 $\times$ 8 $\times$ 3 $\times$ 2 = 960 in totale), e si valutano gli errori agli orizzonti $h=1,4,8$.
-Ad ogni origine $T$, i parametri del VAR(2) e dei tre modelli ARIMA vengono ristimati utilizzando esclusivamente le osservazioni disponibili fino a quel trimestre, mantenendo fissi gli ordini identificati sul training set ($p=2$ per il VAR e gli ordini univariati riportati in Tabella 1).
+Per valutare la stabilità delle prestazioni previsive nel tempo, si adotta uno schema a origini mobili con campione crescente (*expanding window*). Si eseguono 20 origini previsive (da 2021 Q3 a 2023 Q3 con orizzonte massimo $H=8$ trimestri (due anni, coerente con la frequenza trimestrale): in tutto 20 $\times$ 8 = 64 previsioni per ciascun modello e variabile ( 20 $\times$ 8 $\times$ 3 $\times$ 2 = 960 in totale), e si valutano gli errori agli orizzonti $h=1,4,8$. Ad ogni origine $T$, i parametri del VAR(2) e dei tre modelli ARIMA vengono ristimati utilizzando esclusivamente le osservazioni disponibili fino a quel trimestre, mantenendo fissi gli ordini identificati sul training set ($p=2$ per il VAR e gli ordini univariati riportati in Tabella 1).
 
 ```{r echo=FALSE}
 # Parametri del ciclo di previsione
@@ -177,7 +175,7 @@ for (r in 1:n_origini) {
 
 ### Scala del confronto e ricostruzione dei log-livelli
 
-Poiché i modelli sono stimati sui tassi di crescita trimestrali (differenze logaritmiche $\Delta x_t$), le previsioni dirette rappresentano le variazioni percentuali attese. Per effettuare un confronto omogeneo tra i modelli e rispetto ai dati effettivi, le previsioni vengono ricondotte alla scala dei **log-livelli** $x_t = \log(y_t)$. Le previsioni delle differenze logaritmiche sono cumulate a partire dall'ultimo log-livello osservato, $\hat x_{T+h|T}=x_T+\sum_{j=1}^{h}\widehat{\Delta x}{T+j|T}$, per entrambi i modelli. Gli errori $e{T,h}=x_{T+h}-\hat x_{T+h|T}$ sono quindi sui *log-livelli*, senza esponenziale: un errore di 0.01 corrisponde circa all'1\% del livello.
+Poiché i modelli sono stimati sui tassi di crescita trimestrali (differenze logaritmiche $\Delta x_t$), le previsioni dirette rappresentano le variazioni percentuali attese. Per effettuare un confronto omogeneo tra i modelli e rispetto ai dati effettivi, le previsioni vengono ricondotte alla scala dei **log-livelli** $x_t = \log(y_t)$. Le previsioni delle differenze logaritmiche sono cumulate a partire dall'ultimo log-livello osservato, $\hat x_{T+h|T}=x_T+\sum_{j=1}^{h}\widehat{\Delta x}{T+j|T}$, per entrambi i modelli. Gli errori $e{T,h}=x_{T+h}-\hat x_{T+h|T}$ sono quindi sui *log-livelli*, senza esponenziale: un errore di 0.01 corrisponde circa all'1% del livello.
 
 ### Accuratezza (RMSE) e Test di Diebold-Mariano
 
@@ -244,42 +242,69 @@ kable(tab_mega,
   kable_styling(latex_options = c("hold_position", "scale_down"))
 ```
 
-<!-- ## 5. Grafici e conclusioni economiche -->
-
 ### Rappresentazione grafica dei log-livelli previsti e degli RMSE
 
 Si riporta di seguito il confronto grafico tra le traiettorie dei log-livelli effettivi osservati e le previsioni generate dal VAR(2) e dai modelli ARIMA a partire dalla prima origine del test set (2016 Q4), unitamente all'andamento dell'RMSE per tutti gli orizzonti $h = 1, \dots, 8$.
 
 ```{r fig.align="center", fig.width=7, fig.height=2, out.width="100%", echo=FALSE}
-par(mfrow = c(1, 3), mar = c(4.5, 3.5, 2, 0.8), mgp = c(2, 0.7, 0), cex.main = 0.8, cex.lab = 0.7, cex.axis = 0.65)
+# Impostazione layout 1x3 per le tre serie storiche
+par(mfrow = c(1, 3), mar = c(5, 3.5, 2.5, 0.8), mgp = c(2, 0.7, 0), 
+    cex.main = 0.8, cex.lab = 0.7, cex.axis = 0.65)
 
-r_first <- 1 
+K <- 8        # Trimestri di train da mostrare a sinistra (2015 Q1 - 2016 Q4)
+r_first <- 1  # Prima origine di previsione (2016 Q4)
 t_first_idx <- origini[r_first]
-obs_first <- data_log[(t_first_idx + 2):(t_first_idx + H + 1), ]
 
 col_var   <- "#2878B5"
 col_arima <- "#D73027"
 
-# Etichette trimestrali: h = 1 corrisponde a 2017 Q1 (origine = 2016 Q4)
-lab_trim <- paste0(2017 + (0:(H - 1)) %/% 4, " Q", (0:(H - 1)) %% 4 + 1)
+# Generazione etichette trimestrali per K trimestri di train + H trimestri di previsione
+q_start  <- (2016 * 4 + 4) - (K - 1)
+q_seq    <- q_start:(q_start + K + H - 1)
+lab_trim <- paste0((q_seq - 1) %/% 4, " Q", (q_seq - 1) %% 4 + 1)
 
 for (j in 1:n_vars) {
-  matplot(1:H, cbind(obs_first[, j], previsioni_VAR[r_first, , j], previsioni_ARIMA[r_first, , j]),
-          type = "b", pch = c(16, 1, 2), lty = 1:3, col = c("black", col_var, col_arima),
-          xaxt = "n", xlab = "", ylab = "Log-livello",
-          main = paste(var_labels[j], "- Previsioni da 2017 Q1"))
+  # 1. Serie osservata reale: K punti di train + H punti di test (16 trimestri in totale)
+  obs_series <- data_log[(t_first_idx + 1 - K + 1):(t_first_idx + 1 + H), j]
   
-  # Asse x con etichette in diagonale (45°)
-  axis(1, at = 1:H, labels = FALSE)
+  # 2. Vettori delle previsioni (NA durante il train, solo gli 8 valori futuri)
+  fc_var_series   <- c(rep(NA, K), previsioni_VAR[r_first, , j])
+  fc_arima_series <- c(rep(NA, K), previsioni_ARIMA[r_first, , j])
+  
+  # 3. Calcolo dinamico dei limiti y per contenere sia il train sia tutte le previsioni
+  y_limits <- range(c(obs_series, fc_var_series, fc_arima_series), na.rm = TRUE)
+  
+  # 4. Grafico base della serie osservata reale (punti neri ridotti cex=0.7 collegati da linea)
+  plot(1:(K + H), obs_series, type = "b", pch = 16, cex = 0.7, lty = 1, col = "black", lwd = 1.2,
+       ylim = y_limits, xaxt = "n", xlab = "", ylab = "Log-livello",
+       main = paste(var_labels[j], "- Previsioni da 2017 Q1"))
+  
+  # 5. Linee e punti ridotti (cex=0.7) SOLO sugli 8 trimestri futuri (indici K+1 : K+H)
+  lines((K + 1):(K + H), previsioni_VAR[r_first, , j], 
+        col = col_var, lty = 2, lwd = 1.2)
+  lines((K + 1):(K + H), previsioni_ARIMA[r_first, , j], 
+        col = col_arima, lty = 3, lwd = 1.2)
+  
+  points((K + 1):(K + H), previsioni_VAR[r_first, , j], col = col_var, pch = 1, cex = 0.7, lwd = 1.2)
+  points((K + 1):(K + H), previsioni_ARIMA[r_first, , j], col = col_arima, pch = 2, cex = 0.7, lwd = 1.2)
+  
+  # Linea verticale tratteggiata di separazione all'origine (2016 Q4, indice K)
+  abline(v = K, lty = 2, col = "gray50")
+  
+  # Asse X con etichette trimestrali ruotate di 45 gradi
+  axis(1, at = 1:(K + H), labels = FALSE)
   usr <- par("usr")
-  text(x = 1:H, y = usr[3] - 0.04 * (usr[4] - usr[3]), labels = lab_trim,
-       srt = 45, adj = 1, xpd = TRUE, cex = 0.6)
+  text(x = 1:(K + H), y = usr[3] - 0.05 * (usr[4] - usr[3]), labels = lab_trim,
+       srt = 45, adj = 1, xpd = TRUE, cex = 0.55)
   
-  if(j == 2) legend("bottomleft", c("Osservato", "VAR(2)", "ARIMA"), col = c("black", col_var, col_arima),
-         lty = 1:3, pch = c(16, 1, 2), bty = "n", cex = 0.6)
-    else legend("topleft", c("Osservato", "VAR(2)", "ARIMA"), col = c("black", col_var, col_arima),
-         lty = 1:3, pch = c(16, 1, 2), bty = "n", cex = 0.6)
+  # Legenda con punti e linee di dimensione coordinata
+  pos_leg <- ifelse(j == 2, "bottomleft", "topleft")
+  legend(pos_leg, c("Osservato", "VAR(2)", "ARIMA"),
+         col = c("black", col_var, col_arima), lty = c(1, 2, 3), pch = c(16, 1, 2),
+         pt.cex = 0.7, bty = "n", cex = 0.6, lwd = 1.2)
 }
+
+par(mfrow = c(1, 1))
 ```
 
 ```{r fig.align="center", fig.width=7, fig.height=2, out.width="100%", echo=FALSE}
