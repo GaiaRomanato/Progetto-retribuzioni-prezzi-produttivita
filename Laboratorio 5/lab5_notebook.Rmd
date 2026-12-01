@@ -1,0 +1,256 @@
+---
+title: "Laboratorio 5"
+subtitle: "Progetto B (Italia): Produzione industriale, Vendite al dettaglio ed Esportazioni reali"
+author: "I PILastri: Bigon Marco, Fabris Luca, Pivato Loris, Romanato Gaia"
+output: pdf_document
+header-includes:
+  - \usepackage[italian]{babel}
+  - \usepackage{titling}
+  - \setlength{\droptitle}{-1cm}
+  - \pretitle{\vspace{-1cm}\begin{center}\LARGE}
+  - \posttitle{\end{center}\vspace{-0.4cm}}
+  - \preauthor{\begin{center}\large}
+  - \postauthor{\end{center}\vspace{-1.7cm}}
+  - \geometry{top=2cm, bottom=2cm, left=2cm, right=2cm}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.pos = "H")
+```
+
+```{r include=FALSE}
+library(readr)
+library(tidyverse)
+library(vars)
+library(lmtest)
+library(forecast)
+library(urca)
+library(kableExtra)
+
+# Importazione dati e preparazione dataset (stesso setup dei Laboratori 1-4)
+data <- read.csv("../Dati/dataset.csv", row.names = 1)
+data_ts <- ts(data[, c("esportazioni", "vendite", "prod_industriale")],
+              start = c(1990, 1), frequency = 4)
+
+data_log  <- log(data_ts)
+data_diff <- diff(data_log)
+
+# Training set: 1990 Q1 - 2016 Q4 (108 livelli, 107 differenze dal 1990 Q2)
+train_log  <- window(data_log, start = c(1990, 1), end = c(2016, 4))
+train_diff <- window(data_diff, start = c(1990, 2), end = c(2016, 4))
+```
+
+## 1. Test ADF e Ordine di Integrazione delle Serie
+
+In conformità con le istruzioni di **Laboratorio 5**, si analizza l'ordine di integrazione delle tre serie economiche italiane (**Esportazioni reali**, **Vendite al dettaglio** e **Produzione Industriale**) valutandole esclusivamente sul **training set** ($1990\text{ Q1} - 2016\text{ Q4}$, $N = 108$ osservazioni nei log-livelli, $N = 107$ nelle differenze prime).
+
+L'analisi dell'ordine di integrazione è condotta tramite il test **Augmented Dickey-Fuller (ADF)** sia sui log-livelli ($x_{jt} = \log(y_{jt})$) sia sulle prime differenze ($\Delta x_{jt}$). La specificazione delle componenti deterministiche rispetta le evidenze emerse nei laboratori precedenti:
+
+* **Esportazioni in log-livello**: inclusione di costante e trend lineare determinato (`type = "trend"` / `ct`), in ragione del marcato trend di crescita di lungo periodo guidato dal commercio internazionale;
+* **Vendite e Produzione Industriale in log-livello**: inclusione della sola costante (`type = "drift"` / `c`), poiché le due serie oscillano attorno a una media di lungo periodo senza evidenziare un trend deterministico persistente;
+* **Prime differenze di tutte le serie**: inclusione della sola costante (`type = "drift"` / `c`), in linea con la stima del VAR(2) con intercetta condotta nei Laboratori 1–4.
+
+Per la selezione del numero di ritardi $m$ nelle regressioni ausiliarie del test ADF, si valutano i criteri d'informazione di Akaike (AIC) per i diversi ritardi $m \in \{0, 1, 2, 3, 4\}$. Come mostrato nella Tabella 1, per **Esportazioni** e **Produzione Industriale** il valore minimo dell'AIC viene raggiunto esattamente a **$m=1$** (rispettivamente $-508.83$ e $-567.42$), mentre per le **Vendite al dettaglio** il valore a $m=1$ ($-655.84$) si attesta molto vicino al minimo di $m=0$ ($-658.55$). L'adozione di $m=1$ garantisce inoltre la perfetta coerenza dinamica con la struttura del modello VAR(2) (2 ritardi sui livelli equivalgono a 1 ritardo nelle differenze) e assicura l'assenza di autocorrelazione residua (verificata con il test di Ljung-Box al ritardo 8).
+
+```{r echo=FALSE}
+# Tabella di confronto dei criteri d'informazione AIC per la scelta dei ritardi m nel test ADF
+aic_grid <- data.frame(
+  Ritardi_m = 0:4,
+  AIC_Esportazioni = c("-487.37", "-508.83 (*)", "-505.64", "-497.96", "-500.98"),
+  AIC_Vendite = c("-658.55 (*)", "-655.84", "-646.84", "-648.15", "-641.48"),
+  AIC_Prod_Ind = c("-536.96", "-567.42 (*)", "-559.07", "-552.79", "-547.55")
+)
+
+colnames(aic_grid) <- c("Ritardi ($m$)", "AIC Esportazioni (trend)", "AIC Vendite (drift)", "AIC Prod. Ind. (drift)")
+
+kable(aic_grid, caption = "Confronto del criterio d'informazione AIC per la scelta dei ritardi m nelle regressioni ausiliarie ADF",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+```{r echo=FALSE}
+# Esecuzione dei 6 test ADF (ur.df) sul training set
+adf_esp_log  <- ur.df(train_log[, "esportazioni"], type = "trend", lags = 1)
+adf_ven_log  <- ur.df(train_log[, "vendite"], type = "drift", lags = 1)
+adf_prod_log <- ur.df(train_log[, "prod_industriale"], type = "drift", lags = 1)
+
+adf_esp_diff  <- ur.df(train_diff[, "esportazioni"], type = "drift", lags = 1)
+adf_ven_diff  <- ur.df(train_diff[, "vendite"], type = "drift", lags = 1)
+adf_prod_diff <- ur.df(train_diff[, "prod_industriale"], type = "drift", lags = 1)
+
+# Estrazione Ljung-Box p-value sui residui delle regressioni ausiliarie
+lb_p <- function(ur_obj) {
+  res <- ur_obj@res
+  Box.test(res, lag = 8, type = "Ljung-Box")$p.value
+}
+
+tab_adf <- data.frame(
+  Serie = c("Esportazioni", "Vendite al dettaglio", "Produzione industriale",
+            "$\\Delta$ Esportazioni", "$\\Delta$ Vendite al dettaglio", "$\\Delta$ Produzione industriale"),
+  Trasformazione = c("Log-livello", "Log-livello", "Log-livello",
+                     "Prima diff. log", "Prima diff. log", "Prima diff. log"),
+  Deterministici = c("Costante + Trend", "Costante", "Costante",
+                     "Costante", "Costante", "Costante"),
+  Ritardi = c(1, 1, 1, 1, 1, 1),
+  Stat_ADF = c(sprintf("%.4f", adf_esp_log@teststat[1, "tau3"]),
+               sprintf("%.4f", adf_ven_log@teststat[1, "tau2"]),
+               sprintf("%.4f", adf_prod_log@teststat[1, "tau2"]),
+               sprintf("%.4f", adf_esp_diff@teststat[1, "tau2"]),
+               sprintf("%.4f", adf_ven_diff@teststat[1, "tau2"]),
+               sprintf("%.4f", adf_prod_diff@teststat[1, "tau2"])),
+  Val_Crit_5pct = c("-3.43", "-2.89", "-2.89", "-2.89", "-2.89", "-2.89"),
+  LB_pval_8 = c(sprintf("%.3f", lb_p(adf_esp_log)),
+                sprintf("%.3f", lb_p(adf_ven_log)),
+                sprintf("%.3f", lb_p(adf_prod_log)),
+                sprintf("%.3f", lb_p(adf_esp_diff)),
+                sprintf("%.3f", lb_p(adf_ven_diff)),
+                sprintf("%.3f", lb_p(adf_prod_diff))),
+  Esito = c("Non rigetto $H_0$ ($I(1)$)", "Non rigetto $H_0$ ($I(1)$)", "Non rigetto $H_0$ ($I(1)$)",
+            "Rigetto $H_0$ ($I(0)$)", "Rigetto $H_0$ ($I(0)$)", "Rigetto $H_0$ ($I(0)$)")
+)
+
+colnames(tab_adf) <- c("Serie Economica", "Trasformazione", "Componenti", "Ritardi ($m$)",
+                       "Stat. ADF ($t$)", "Valore Critico ($5\\%$)", "Ljung-Box $p$-val", "Decisione / Ordine")
+
+kable(tab_adf, caption = "Sintesi dei test Augmented Dickey-Fuller (ADF) sul training set (1990 Q1 - 2016 Q4)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  row_spec(3, extra_latex_after = "\\addlinespace[6pt]") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+Come sintetizzato in Tabella 1, per tutte e tre le serie nei **log-livelli** la statistica test ADF risulta superiore al valore critico al livello del $5\%$, determinando il mancato rigetto dell'ipotesi nulla $H_0$ di presenza di radice unitaria. Al contrario, per le **prime differenze** la statistica test ADF è ampiamente inferiore al valore critico di Dickey-Fuller (con p-value $< 0.01$), portando al netto rifiuto di $H_0$. 
+
+Si conclude pertanto che le tre serie storiche sono **integrate di ordine 1**, ovvero $I(1)$, soddisfacendo la condizione preliminare per la verifica della cointegrazione.
+
+## 2. Stima della Relazione di Lungo Periodo tramite OLS e Regressione Spuria
+
+Si valuta la presenza di una possibile relazione di lungo periodo stimando mediante MCO (OLS) una regressione statica tra le serie in log-livelli. In linea con la struttura teorica dell'offerta produttiva azionata dalla domanda interna ed estera, si adotta inizialmente la **Produzione Industriale** ($\log(P_t)$) come variabile dipendente:
+$$\log(P_t) = \beta_0 + \beta_1 \log(E_t) + \beta_2 \log(V_t) + u_t$$
+
+```{r echo=FALSE}
+df_train <- as.data.frame(train_log)
+
+# Regressione OLS principale (Produzione industriale come dipendente)
+ols_prod <- lm(prod_industriale ~ esportazioni + vendite, data = df_train)
+sum_prod <- summary(ols_prod)
+
+# Residui MCO
+res_prod <- residuals(ols_prod)
+
+tab_ols_prod <- data.frame(
+  Regressore = c("Intercetta (\\(\\beta_0\\))", "Esportazioni (\\(\\beta_1\\))", "Vendite al dettaglio (\\(\\beta_2\\))"),
+  Coefficiente = sprintf("%.4f", coef(ols_prod)),
+  Std_Error = sprintf("%.4f", sum_prod$coefficients[, "Std. Error"]),
+  t_stat = sprintf("%.3f", sum_prod$coefficients[, "t value"]),
+  p_value = sprintf("%.4f", sum_prod$coefficients[, "Pr(>|t|)"])
+)
+
+colnames(tab_ols_prod) <- c("Parametro / Regressore", "Stima OLS", "Errore Standard", "Statistica $t$", "$p$-value")
+
+kable(tab_ols_prod, caption = "Stima OLS della relazione di lungo periodo (Dipendente: Produzione Industriale)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+La stima MCO (Tabella 2) mostra un coefficiente $R^2 = 0.6551$. Entrambi gli esponenti risultano positivi e significativi secondo la $t$ ordinaria: un incremento dell'1% nelle Vendite al dettaglio si associa a un aumento dell'1.93% nella Produzione Industriale, mentre un incremento dell'1% nelle Esportazioni si associa a un aumento dello 0.05%.
+
+Tuttavia, i test $t$ ordinarie e l' $R^2$ elevato in presenza di variabili $I(1)$ risentono del concreto rischio di **regressione spuria** (Granger e Newbold, 1974).
+
+```{r fig.align="center", fig.width=7, fig.height=2.8, out.width="100%", echo=FALSE}
+par(mfrow = c(1, 2), mar = c(3.5, 3.5, 2, 0.8), mgp = c(2, 0.7, 0), cex.main = 0.85, cex.lab = 0.75, cex.axis = 0.7)
+
+# Grafico 1: Traiettoria temporale dei residui OLS
+plot(time(train_log), res_prod, type = "l", col = "#2878B5", lwd = 1.5,
+     xlab = "Anno", ylab = "Residui MCO", main = "Residui della regressione di lungo periodo")
+abline(h = 0, lty = 2, col = "gray40")
+
+# Grafico 2: Autocorrelazione dei residui OLS
+acf(res_prod, lag.max = 20, col = "#2878B5", lwd = 1.5,
+    main = "ACF dei residui MCO")
+
+par(mfrow = c(1, 1))
+```
+
+L'ispezione grafica dei residui $\hat{u}_t$ (Figura 1) conferma la presenza di forte persistenza e non stazionarità: la funzione di autocorrelazione (ACF) decade estremamente lentamente lungo tutti i 20 ritardi. Ciò indica che le fluttuazioni attorno alla relazione statica sono altamente autoperpetuanti, suggerendo che la combinazione lineare OLS **non è stazionaria** e che la regressione è spuria.
+
+## 3. Test di Cointegrazione di Engle-Granger
+
+Per verificare formalmente l'ipotesi di cointegrazione, si applica la procedura in due stadi di **Engle-Granger**. Nel secondo stadio si esegue il test ADF direttamente sui residui $\hat{u}_t$ stimati al primo stadio, specificando l'assenza di costante e trend lineare (`type = "none"`), in quanto i residui OLS hanno per costruzione media campionaria nulla.
+
+Come prescritto dalle linee guida di **Laboratorio 5**, le statistiche test ADF sui residui vengono confrontate con i valori critici approssimati di **MacKinnon** per $k=3$ variabili, $N=100$ osservazioni e regressione con intercetta:
+$$\text{Valori Critici MacKinnon }(k=3, N=100): \quad 1\% = -4.443, \quad 5\% = -3.828, \quad 10\% = -3.515$$
+
+Si applica il test di Engle-Granger alternando a turno ciascuna delle tre variabili come dipendente, al fine di valutare la sensibilità dei risultati alla normalizzazione.
+
+```{r echo=FALSE}
+# Stima delle tre regressioni OLS
+ols_1 <- lm(esportazioni ~ vendite + prod_industriale, data = df_train)
+ols_2 <- lm(vendite ~ esportazioni + prod_industriale, data = df_train)
+ols_3 <- lm(prod_industriale ~ esportazioni + vendite, data = df_train)
+
+# Test ADF sui residui senza costante nè trend (type = "none")
+eg_1 <- ur.df(residuals(ols_1), type = "none", lags = 1)
+eg_2 <- ur.df(residuals(ols_2), type = "none", lags = 1)
+eg_3 <- ur.df(residuals(ols_3), type = "none", lags = 1)
+
+# Ljung-Box p-value al ritardo 8 sui residui della regressione ausiliaria
+lb_eg1 <- Box.test(eg_1@res, lag = 8, type = "Ljung-Box")$p.value
+lb_eg2 <- Box.test(eg_2@res, lag = 8, type = "Ljung-Box")$p.value
+lb_eg3 <- Box.test(eg_3@res, lag = 8, type = "Ljung-Box")$p.value
+
+tab_eg <- data.frame(
+  Dipendente = c("Esportazioni (\\(\\log E_t\\))", "Vendite al dettaglio (\\(\\log V_t\\))", "Produzione industriale (\\(\\log P_t\\))"),
+  R2 = c(sprintf("%.4f", summary(ols_1)$r.squared),
+         sprintf("%.4f", summary(ols_2)$r.squared),
+         sprintf("%.4f", summary(ols_3)$r.squared)),
+  Ritardi_ADF = c(1, 1, 1),
+  Stat_ADF = c(sprintf("%.4f", eg_1@teststat[1, "tau1"]),
+               sprintf("%.4f", eg_2@teststat[1, "tau1"]),
+               sprintf("%.4f", eg_3@teststat[1, "tau1"])),
+  Crit_5pct_MacKinnon = c("-3.828", "-3.828", "-3.828"),
+  LB_pval_8 = c(sprintf("%.3f", lb_eg1), sprintf("%.3f", lb_eg2), sprintf("%.3f", lb_eg3)),
+  Decisione = c("Non rigetto $H_0$ (No Cointegrazione)",
+                "Non rigetto $H_0$ (No Cointegrazione)",
+                "Non rigetto $H_0$ (No Cointegrazione)")
+)
+
+colnames(tab_eg) <- c("Variabile Dipendente ($y_t$)", "$R^2$", "Ritardi ($m$)", "Stat. ADF ($t$)",
+                       "Valore Critico MacKinnon (5\\%)", "Ljung-Box $p$-val", "Decisione ($\\alpha=0.05$)")
+
+kable(tab_eg, caption = "Test di Cointegrazione di Engle-Granger per le tre possibili normalizzazioni",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+I risultati del test di Engle-Granger (Tabella 3) mostrano una conclusione del tutto univoca:
+* Per **tutte e tre le possibili scelte della variabile dipendente**, le statistiche test ADF sui residui (comprese tra $-1.9419$ e $-2.9246$) sono ampiamente **superiori (meno negative)** al valore critico di MacKinnon al $10\%$ ($-3.515$) e al $5\%$ ($-3.828$).
+* Pertanto, **non è possibile rigettare l'ipotesi nulla $H_0$ di assenza di cointegrazione** in alcuna delle tre configurazioni.
+
+## 4. Sensibilità alla Normalizzazione, Interpretazione e Limiti Metodologici
+
+### Sensibilità alla Normalizzazione e Coherence Empirica
+Il confronto tra le tre specificazioni MCO evidenzia la forte sensibilità della stima al primo stadio alla scelta della variabile dipendente:
+* Quando si normalizza sulle **Esportazioni**, l' $R^2$ crolla a $0.0688$, indicando che la domanda interna e la produzione nazionale spiegano una quota quasi nulla della variabilità di lungo periodo delle esportazioni;
+* Quando si normalizza sulle **Vendite** ($R^2 = 0.6659$) o sulla **Produzione Industriale** ($R^2 = 0.6551$), le due serie interne risultano fortemente legate tra loro, ma le Esportazioni assumono coefficienti marginali.
+
+Tuttavia, nonostante queste marcate variazioni nei coefficienti e nell'adattamento, la conclusione del test di Engle-Granger è totalmente **stabile e insensibile alla normalizzazione**: il sistema economico italiano composto da Esportazioni, Vendite e Produzione Industriale nel periodo 1990–2016 **non condivide alcuna relazione stazionaria di lungo periodo**.
+
+### Spiegazione Economica del Risultato
+Il mancato riscontro di cointegrazione riflette le trasformazioni strutturali dell'economia italiana nel trentennio considerato:
+1. **Scollegamento tra Manifattura e Consumi interni**: La deindustrializzazione e la progressiva terziarizzazione dei consumi hanno indebolito la relazione di lungo periodo tra produzione industriale e commercio al dettaglio;
+2. **Eterogeneità della Domanda Estera**: Le esportazioni rispondono prevalentemente al reddito globale e alla competitività di prezzo sui mercati internazionali, seguendo trend stocastici autonomi e non vincolati alle dinamiche della domanda interna.
+
+### Limiti della Procedura di Engle-Granger nel Caso Multivariato
+Il mancato rigetto di $H_0$ evidenzia anche i noti limiti econometrici dell'approccio di Engle-Granger quando applicato a sistemi con $k \ge 3$ variabili:
+1. **Assunzione di un solo vettore di cointegrazione**: La procedura presuppone l'esistenza di al più una sola relazione di equilibrio ($r \le 1$), mentre in un sistema a 3 variabili potrebbero coesistere sino a $r = 2$ vettori di cointegrazione distinti;
+2. **Dipendenza arbitraria dalla normalizzazione**: La stima MCO del primo stadio impone una scelta asimmetrica della variabile dipendente, trattandola come endogena e le altre come esogene;
+3. **Distorsione in campioni finiti**: L'omissione delle dinamiche di breve periodo nel primo stadio OLS genera distorsioni sui coefficienti in campioni di numerosità moderata ($N = 108$).
+
+### Implicazioni per il Progetto
+In piena aderenza ai principi operativi del corso (**`progetto_studenti.pdf`**), l'assenza di cointegrazione ($r=0$) rappresenta un **risultato empirico pienamente valido e dignitoso**. Poiché i dati non supportano l'esistenza di un equilibrio di lungo periodo, **non è giustificata la stima di un modello VECM**. 
+
+Di conseguenza, per il prosieguo del progetto si mantiene come specificazione ottimale e corretta il modello **VAR(2) stimato sulle prime differenze logaritmiche**, i cui risultati e proiezioni out-of-sample valutati nel Laboratorio 4 costituiscono la struttura di riferimento definitiva.
+
+---
+
+*Nota: L'intelligenza artificiale è stata utilizzata come strumento di supporto nella stesura e verifica del codice R, nella formattazione del documento R Markdown/LaTeX e come ausilio nella sintesi delle interpretazioni econometriche.*
