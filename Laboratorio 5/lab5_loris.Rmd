@@ -1,0 +1,484 @@
+---
+title: "Laboratorio 5"
+subtitle: "Progetto B (Italia): Produzione industriale, Vendite al dettaglio ed Esportazioni reali"
+author: "I PILastri: Bigon Marco, Fabris Luca, Pivato Loris, Romanato Gaia"
+output: pdf_document
+header-includes:
+  - \usepackage[italian]{babel}
+  - \usepackage{titling}
+  - \setlength{\droptitle}{-1cm}
+  - \pretitle{\vspace{-1cm}\begin{center}\LARGE}
+  - \posttitle{\end{center}\vspace{-0.4cm}}
+  - \preauthor{\begin{center}\large}
+  - \postauthor{\end{center}\vspace{-1.7cm}}
+  - \geometry{top=2cm, bottom=2cm, left=2cm, right=2cm}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.pos = "H")
+```
+
+```{r include=FALSE}
+library(urca)      # ur.df (ADF), ur.kpss (KPSS)
+library(lmtest)    # dwtest
+library(kableExtra)
+
+# Importazione dati e preparazione dataset (stesso setup dei Laboratori 1-4)
+path_dati <- "../Dati/dataset.csv"
+if (!file.exists(path_dati)) path_dati <- "dataset.csv"   # alternativa: file nella stessa cartella
+
+data <- read.csv(path_dati, row.names = 1)
+data <- ts(data[, c("esportazioni", "vendite", "prod_industriale")],
+           start = c(1990, 1), frequency = 4)
+
+data_log  <- log(data)
+data_diff <- diff(data_log)
+
+# Training set (Lab. 4): 1990 Q1 - 2016 Q4, 108 log-livelli e 107 differenze (da 1990 Q2)
+train_log  <- window(data_log,  start = c(1990, 1), end = c(2016, 4))
+train_diff <- window(data_diff, start = c(1990, 2), end = c(2016, 4))
+
+# Il test set (2017 Q1 - 2023 Q3) NON viene utilizzato in questo laboratorio
+nomi   <- c("esportazioni", "vendite", "prod_industriale")
+etich  <- c(esportazioni = "Esportazioni", vendite = "Vendite al dettaglio",
+            prod_industriale = "Produzione industriale")
+etich_c <- c(esportazioni = "Esportazioni", vendite = "Vendite",
+             prod_industriale = "Prod. industriale")
+colori <- c(esportazioni = "#D73027", vendite = "#2878B5", prod_industriale = "#238B45")
+alpha  <- 0.05
+```
+
+Tutte le analisi sono condotte sul **training set** (1990 Q1 -- 2016 Q4: `r nrow(train_log)` osservazioni in log-livelli, `r nrow(train_diff)` nelle differenze prime), lo stesso fissato nel Laboratorio 4. Il test set non viene utilizzato. In questo laboratorio si riesamina, come previsto nel Laboratorio 1, la necessità di differenziare le serie, e si verifica se esista una relazione di equilibrio di lungo periodo tra i log-livelli, che il VAR in differenze dei Laboratori 1--4 non può descrivere.
+
+## 1. Test ADF sui log-livelli e sulle differenze prime
+
+### Scelta delle componenti deterministiche e dei ritardi
+
+Il test ADF (Augmented Dickey--Fuller) stima la regressione ausiliaria $$\Delta z_t = \mu + \delta t + \gamma z_{t-1} + \sum_{i=1}^{k} \psi_i \Delta z_{t-i} + e_t ,$$ e verifica $H_0: \gamma = 0$ (radice unitaria) contro $H_1: \gamma < 0$ (stazionarietà) con la statistica $\tau = \hat\gamma / \text{s.e.}(\hat\gamma)$, che ha distribuzione di Dickey--Fuller (non normale). Si rifiuta $H_0$ se $\tau$ è **inferiore** al valore critico.
+
+Le componenti deterministiche sono scelte in base ai grafici del Laboratorio 1 (riproposti sotto):
+
+- **Esportazioni, log-livelli**: trend crescente evidente, quindi si includono **costante e trend** (`type = "trend"`), in modo che l'alternativa sia la stazionarietà attorno a un trend deterministico.
+- **Vendite e Produzione industriale, log-livelli**: nel Laboratorio 1 non si erano osservati trend marcati, quindi si include la sola **costante** (`type = "drift"`). Per robustezza si verifica più avanti anche la specificazione con trend.
+- **Differenze prime (tutte le serie)**: oscillano attorno a una media vicina a zero e senza trend (stessa scelta del VAR, che includeva la sola costante); si include la **costante** (`type = "drift"`). Il trend nelle differenze corrisponderebbe a un trend quadratico nei livelli, poco plausibile.
+
+Il **numero di ritardi** $k$ è scelto con il criterio **BIC**, con massimo di 8 ritardi (due anni, come nel Laboratorio 1), per avere modelli parsimoniosi e dati i 107--108 punti disponibili. L'assenza di autocorrelazione nei residui della regressione ausiliaria è verificata con il test di Ljung--Box (12 ritardi, gradi di libertà ridotti di $k$): se $H_0$ (residui incorrelati) viene rifiutata al 5%, $k$ viene aumentato di uno finché il problema scompare (o si arriva a 8). Nella tabella si riporta il $k$ finale, e si segnala se è stato modificato rispetto a quello scelto dal BIC.
+
+```{r echo=FALSE}
+# Funzione: ADF con selezione ritardi (BIC/AIC) e controllo di autocorrelazione dei residui
+adf_run <- function(x, type, maxlag = 8, crit = "BIC", lb_lag = 12, alpha = 0.05) {
+  x <- as.numeric(x)
+  m <- ur.df(x, type = type, lags = maxlag, selectlags = crit)
+  k <- m@lags
+  k_iniz <- k
+  lb <- Box.test(m@res, lag = lb_lag, type = "Ljung-Box", fitdf = k)
+  # se i residui sono autocorrelati, si aumenta k di uno alla volta
+  while (lb$p.value < alpha && k < maxlag) {
+    k <- k + 1
+    m <- ur.df(x, type = type, lags = k, selectlags = "Fixed")
+    lb <- Box.test(m@res, lag = lb_lag, type = "Ljung-Box", fitdf = k)
+  }
+  tn <- unname(c(none = "tau1", drift = "tau2", trend = "tau3")[type])
+  list(type = type, crit = crit, k = k, k_iniz = k_iniz,
+       stat = unname(m@teststat[1, tn]),
+       cval = m@cval[tn, c("1pct", "5pct", "10pct")],
+       lb_p = lb$p.value, res = m@res, n = length(m@res))
+}
+
+# Funzione: KPSS (H0: stazionarietà), ritardi "short"
+kpss_run <- function(x, type) {
+  m <- ur.kpss(as.numeric(x), type = type, lags = "short")
+  list(stat = unname(m@teststat), cv5 = unname(m@cval[1, "5pct"]),
+       cv1 = unname(m@cval[1, "1pct"]))
+}
+```
+
+### Grafici dei dati nel training set
+
+```{r echo=FALSE, fig.align="center", fig.width=7, fig.height=3.6, out.width="90%"}
+par(mfrow = c(2, 3), mar = c(3.2, 3.5, 2.2, 0.8), mgp = c(2, 0.7, 0),
+    cex.main = 0.85, cex.lab = 0.75, cex.axis = 0.7)
+for (v in nomi) {
+  plot(train_log[, v], col = colori[v], ylab = "Log-livello", xlab = "Anno",
+       main = paste(etich_c[v], "- log-livello"))
+}
+for (v in nomi) {
+  plot(train_diff[, v], col = colori[v], ylab = "Differenza", xlab = "Anno",
+       main = paste(etich_c[v], "- differenza"))
+  abline(h = 0, lty = 2, col = "gray40")
+}
+par(mfrow = c(1, 1))
+```
+
+### Risultati dei sei test ADF
+
+```{r echo=FALSE}
+spec_lev <- c(esportazioni = "trend", vendite = "drift", prod_industriale = "drift")
+
+adf_lev <- lapply(nomi, function(v) adf_run(train_log[, v],  spec_lev[[v]]))
+adf_dif <- lapply(nomi, function(v) adf_run(train_diff[, v], "drift"))
+names(adf_lev) <- nomi
+names(adf_dif) <- nomi
+
+nome_det <- c(none = "nessuna", drift = "costante", trend = "costante + trend")
+
+riga_adf <- function(r, serie, trasf) {
+  data.frame(
+    Serie = serie, Trasf = trasf,
+    Det = unname(nome_det[r$type]),
+    Lag = ifelse(r$k != r$k_iniz, paste0(r$k, " (BIC: ", r$k_iniz, ")"), as.character(r$k)),
+    Stat = sprintf("%.3f", r$stat),
+    VC = paste(sprintf("%.2f", r$cval), collapse = " / "),
+    LB = sprintf("%.3f", r$lb_p),
+    Concl = ifelse(r$stat < r$cval["5pct"], "Rigetto $H_0$", "Non rigetto $H_0$"),
+    stringsAsFactors = FALSE)
+}
+
+tab_adf <- do.call(rbind, lapply(nomi, function(v)
+  rbind(riga_adf(adf_lev[[v]], etich[v], "Log-livello"),
+        riga_adf(adf_dif[[v]], "", "Differenza prima"))))
+rownames(tab_adf) <- NULL
+colnames(tab_adf) <- c("Serie", "Trasformazione", "Componenti det.", "Ritardi $k$",
+                       "Stat. $\\tau$", "VC 1\\% / 5\\% / 10\\%", "p-value LB (12)",
+                       "Conclusione (5\\%)")
+
+kable(tab_adf, caption = "Test ADF sul training set: specificazioni, statistiche e valori critici",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"), font_size = 8)
+```
+
+*Nota:* $H_0$ = radice unitaria; si rifiuta se la statistica $\tau$ è inferiore al valore critico (VC). La colonna "p-value LB" riporta il test di Ljung--Box sui residui della regressione ausiliaria: valori superiori a 0.05 indicano assenza di autocorrelazione residua.
+
+```{r echo=FALSE, results="asis"}
+# Commento automatico ai risultati, basato sui valori calcolati
+cat("**Lettura dei risultati.**\n\n")
+for (v in nomi) {
+  a <- adf_lev[[v]]; d <- adf_dif[[v]]
+  cat(sprintf(
+    "- *%s*: sui log-livelli ($k=%d$, %s) $\\tau=%.2f$ contro un valore critico al 5\\%% di %.2f: %s. Sulle differenze prime ($k=%d$) $\\tau=%.2f$ contro %.2f: %s.\n",
+    etich[v], a$k, nome_det[a$type], a$stat, a$cval["5pct"],
+    ifelse(a$stat < a$cval["5pct"], "si rifiuta la radice unitaria", "non si rifiuta la radice unitaria"),
+    d$k, d$stat, d$cval["5pct"],
+    ifelse(d$stat < d$cval["5pct"], "si rifiuta la radice unitaria", "non si rifiuta la radice unitaria")))
+}
+tutti_adf <- c(setNames(adf_lev, paste("livelli:", etich[nomi])), setNames(adf_dif, paste("differenze:", etich[nomi])))
+lb_ok <- all(sapply(tutti_adf, function(r) r$lb_p >= alpha))
+cat(sprintf("\n**Diagnostica.** %s\n",
+  ifelse(lb_ok,
+    "In tutte le regressioni ausiliarie il test di Ljung--Box non rifiuta l'incorrelazione dei residui al 5\\%: il numero di ritardi scelto è adeguato.",
+    paste0("Il test di Ljung--Box rifiuta l'incorrelazione dei residui al 5\\% (anche con il massimo di ritardi consentito) per: ",
+           paste(names(which(!sapply(tutti_adf, function(r) r$lb_p >= alpha))), collapse = ", "),
+           ". Per queste regressioni i valori critici del test ADF vanno considerati con cautela."))))
+```
+
+## 2. Ordine di integrazione delle serie
+
+Per verificare la robustezza delle conclusioni si procede in due direzioni: (i) **specificazioni alternative** dell'ADF (con e senza trend, ritardi scelti con AIC invece che BIC); (ii) il **test KPSS**, che ha ipotesi nulla opposta ($H_0$: stazionarietà attorno a una costante o a un trend). Conclusioni coerenti dei due test (ADF non rifiuta e KPSS rifiuta sui livelli) rafforzano l'evidenza di una radice unitaria; risultati discordanti segnalano ambiguità.
+
+```{r echo=FALSE}
+# (i) Specificazioni alternative dell'ADF
+sens <- NULL
+for (v in nomi) {
+  for (tr in c("trend", "drift")) for (cr in c("BIC", "AIC")) {
+    r <- adf_run(train_log[, v], tr, crit = cr)
+    sens <- rbind(sens, data.frame(Serie = etich[v], Trasf = "Log-livello", Det = nome_det[tr],
+      Crit = cr, k = r$k, stat = r$stat, cv5 = r$cval["5pct"], rig = r$stat < r$cval["5pct"]))
+  }
+  for (tr in c("drift", "none")) for (cr in c("BIC", "AIC")) {
+    r <- adf_run(train_diff[, v], tr, crit = cr)
+    sens <- rbind(sens, data.frame(Serie = etich[v], Trasf = "Differenza", Det = nome_det[tr],
+      Crit = cr, k = r$k, stat = r$stat, cv5 = r$cval["5pct"], rig = r$stat < r$cval["5pct"]))
+  }
+}
+rownames(sens) <- NULL
+
+tab_sens <- data.frame(Serie = sens$Serie, Trasformazione = sens$Trasf, Det = sens$Det,
+                       Crit = sens$Crit, k = sens$k,
+                       Stat = sprintf("%.3f", sens$stat), VC5 = sprintf("%.3f", sens$cv5),
+                       Concl = ifelse(sens$rig, "Rigetto $H_0$", "Non rigetto $H_0$"))
+# per leggibilità si mostra il nome della serie solo alla prima riga di ogni blocco
+tab_sens$Serie[duplicated(tab_sens$Serie)] <- ""
+colnames(tab_sens) <- c("Serie", "Trasformazione", "Componenti det.", "Criterio", "$k$",
+                        "Stat. $\\tau$", "VC 5\\%", "Conclusione (5\\%)")
+
+kable(tab_sens, caption = "ADF: specificazioni alternative (componenti deterministiche e criterio per i ritardi)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"), font_size = 8)
+```
+
+```{r echo=FALSE}
+# (ii) Test KPSS: livelli con trend (esportazioni) o costante (vendite, produzione); differenze con costante
+tipo_kpss_lev <- c(esportazioni = "tau", vendite = "mu", prod_industriale = "mu")
+kp_lev <- lapply(nomi, function(v) kpss_run(train_log[, v],  tipo_kpss_lev[[v]]))
+kp_dif <- lapply(nomi, function(v) kpss_run(train_diff[, v], "mu"))
+names(kp_lev) <- nomi
+names(kp_dif) <- nomi
+
+tab_kpss <- do.call(rbind, lapply(nomi, function(v) {
+  data.frame(
+    Serie = c(etich[v], ""),
+    Trasf = c("Log-livello", "Differenza prima"),
+    Det = c(ifelse(tipo_kpss_lev[[v]] == "tau", "costante + trend", "costante"), "costante"),
+    Stat = sprintf("%.3f", c(kp_lev[[v]]$stat, kp_dif[[v]]$stat)),
+    VC = c(sprintf("%.3f / %.3f", kp_lev[[v]]$cv1, kp_lev[[v]]$cv5),
+           sprintf("%.3f / %.3f", kp_dif[[v]]$cv1, kp_dif[[v]]$cv5)),
+    Concl = c(ifelse(kp_lev[[v]]$stat > kp_lev[[v]]$cv5, "Rigetto $H_0$", "Non rigetto $H_0$"),
+              ifelse(kp_dif[[v]]$stat > kp_dif[[v]]$cv5, "Rigetto $H_0$", "Non rigetto $H_0$")),
+    stringsAsFactors = FALSE)
+}))
+rownames(tab_kpss) <- NULL
+colnames(tab_kpss) <- c("Serie", "Trasformazione", "Componenti det.", "Stat. KPSS",
+                        "VC 1\\% / 5\\%", "Conclusione (5\\%)")
+
+kable(tab_kpss, caption = "Test KPSS ($H_0$: stazionarietà; si rifiuta se la statistica supera il valore critico)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"), font_size = 8)
+```
+
+```{r echo=FALSE, results="asis"}
+# Sintesi automatica sull'ordine di integrazione
+ordine <- character(0)
+for (v in nomi) {
+  a  <- adf_lev[[v]]; d <- adf_dif[[v]]
+  kl <- kp_lev[[v]];  kd <- kp_dif[[v]]
+  adf_l_rej <- a$stat < a$cval["5pct"]
+  adf_d_rej <- d$stat < d$cval["5pct"]
+  kp_l_rej  <- kl$stat > kl$cv5
+  kp_d_rej  <- kd$stat > kd$cv5
+  s <- sens[sens$Serie == etich[v] & sens$Trasf == "Log-livello", ]
+  s_dif <- sens[sens$Serie == etich[v] & sens$Trasf == "Differenza", ]
+  stabile_lev <- all(s$rig == FALSE)           # ADF livelli: mai rigettato in nessuna specificazione
+  stabile_dif <- all(s_dif$rig == TRUE)        # ADF differenze: sempre rigettato
+  if (!adf_l_rej && adf_d_rej && kp_l_rej && !kp_d_rej) {
+    esito <- "I(1)"
+    txt <- "ADF e KPSS concordano: livelli non stazionari, differenze stazionarie"
+  } else if (!adf_l_rej && adf_d_rej) {
+    esito <- "I(1) (evidenza non del tutto concorde)"
+    txt <- sprintf("l'ADF indica I(1), ma il KPSS non conferma pienamente (livelli: %s; differenze: %s)",
+                   ifelse(kp_l_rej, "rifiuta la stazionarietà", "non rifiuta la stazionarietà"),
+                   ifelse(kp_d_rej, "rifiuta la stazionarietà", "non rifiuta la stazionarietà"))
+  } else {
+    esito <- "ambigua / non plausibilmente I(1)"
+    txt <- sprintf("ADF sui livelli %s, ADF sulle differenze %s",
+                   ifelse(adf_l_rej, "rifiuta la radice unitaria", "non la rifiuta"),
+                   ifelse(adf_d_rej, "la rifiuta", "non la rifiuta"))
+  }
+  ordine[v] <- esito
+  cat(sprintf("- *%s*: **%s**. %s. Specificazioni ADF alternative: sui livelli la radice unitaria %s; sulle differenze %s.\n",
+              etich[v], esito, txt,
+              ifelse(stabile_lev, "non viene mai rifiutata", ifelse(all(s$rig), "viene sempre rifiutata", "viene rifiutata solo in alcune specificazioni (esito sensibile alla scelta)")),
+              ifelse(stabile_dif, "viene sempre rifiutata", "non sempre rifiutata (esito sensibile alla scelta)")))
+}
+tutte_I1 <- all(grepl("^I\\(1\\)", ordine))
+cat(sprintf("\n**Conclusione sull'ordine di integrazione.** %s\n",
+  ifelse(tutte_I1,
+   "Le tre serie sono plausibilmente I(1): in log-livelli hanno una radice unitaria e le differenze prime sono stazionarie. Ciò conferma la scelta fatta nei Laboratori 1--4 di modellare il VAR sulle differenze logaritmiche, e rende sensato cercare una relazione di cointegrazione tra i log-livelli (punti 3--5). Dove l'evidenza non è pienamente concorde tra ADF e KPSS, o dipende dalla specificazione (si veda la Tabella 2), la conclusione I(1) va intesa come l'ipotesi di lavoro più plausibile e non come un risultato certo; si ricorda inoltre che l'ADF ha bassa potenza con campioni di circa 100 osservazioni e che il training set contiene la crisi del 2008, che può alterare i risultati.",
+   "Almeno una serie non risulta plausibilmente I(1) in modo chiaro. **Come richiesto dalle istruzioni del laboratorio, in questo caso la procedura da seguire va concordata con il docente**; nei punti successivi l'analisi di cointegrazione viene comunque svolta sui log-livelli, ma i suoi risultati vanno letti con cautela.")))
+```
+
+## 3. Relazione di lungo periodo stimata con OLS
+
+Si stima la regressione di cointegrazione sui log-livelli $$y_t = \beta_0 + \beta_1 x_{1t} + \beta_2 x_{2t} + u_t ,$$ dove $y_t$ = **Produzione industriale**, $x_{1t}$ = **Esportazioni**, $x_{2t}$ = **Vendite al dettaglio** (tutte in logaritmi).
+
+**Scelta della variabile dipendente.** La Produzione industriale è scelta come dipendente perché è la variabile che, nelle analisi precedenti, appare come "risultato" delle altre due: nel Laboratorio 2 sia Esportazioni sia Vendite la Granger-causavano, e nel Laboratorio 3 gran parte della varianza dell'errore di previsione della produzione era attribuita agli shock delle esportazioni. Si tratta di una scelta motivata dai risultati precedenti, non di un risultato di causalità economica: nel punto 5 si verificherà quanto le conclusioni dipendano da questa scelta.
+
+```{r echo=FALSE}
+dati_lm <- as.data.frame(train_log)
+ols_main <- lm(prod_industriale ~ esportazioni + vendite, data = dati_lm)
+sm <- summary(ols_main)
+u_main <- residuals(ols_main)
+
+coef_tab <- data.frame(
+  Coefficiente = c("$\\beta_0$ (costante)", "$\\beta_1$ (Esportazioni)", "$\\beta_2$ (Vendite)"),
+  Stima = sprintf("%.4f", coef(sm)[, 1]),
+  `Errore std.` = sprintf("%.4f", coef(sm)[, 2]),
+  `Stat. t` = sprintf("%.2f", coef(sm)[, 3]),
+  check.names = FALSE)
+kable(coef_tab, caption = "Regressione di lungo periodo OLS (variabile dipendente: log Produzione industriale)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = "hold_position")
+
+dw_main <- unname(dwtest(ols_main)$statistic)
+R2_main <- sm$r.squared
+```
+
+```{r echo=FALSE, results="asis"}
+b <- coef(ols_main)
+cat(sprintf("La relazione stimata è $\\widehat{y}_t = %.3f %s %.3f\\,x_{1t} %s %.3f\\,x_{2t}$, con $R^2 = %.3f$ e statistica di Durbin--Watson $DW = %.3f$.\n\n",
+  b[1], ifelse(b[2] < 0, "-", "+"), abs(b[2]), ifelse(b[3] < 0, "-", "+"), abs(b[3]), R2_main, dw_main))
+cat(sprintf("**Coefficienti.** Essendo tutte le variabili in logaritmi, $\\beta_1$ e $\\beta_2$ sono elasticità: a parità dell'altra variabile, un aumento dell'1\\%% delle %s si associa a una variazione di %.2f\\%% della produzione industriale, e un aumento dell'1\\%% delle %s a una variazione di %.2f\\%%. Gli errori standard e le statistiche $t$ della tabella **non vanno usati per fare inferenza**: se le serie sono I(1) e non cointegrate, hanno distribuzione non standard e portano a rifiutare troppo spesso $H_0:\\beta_j=0$.\n\n",
+  "esportazioni", b[2], "vendite", b[3]))
+cat(sprintf("**$R^2$ e rischio di regressione spuria.** L'$R^2$ è %s (%.3f). Tuttavia, regredire tra loro serie I(1) può dare un $R^2$ elevato e coefficienti apparentemente significativi anche in assenza di qualsiasi relazione (*regressione spuria*). Un segnale tipico è una statistica DW molto bassa, con $R^2 > DW$ (regola di Granger--Newbold): qui $R^2 = %.3f$ e $DW = %.3f$, quindi %s. La conclusione definitiva dipende dal test di Engle--Granger sui residui (punto 4).\n",
+  ifelse(R2_main > 0.5, "elevato", "contenuto"), R2_main, R2_main, dw_main,
+  ifelse(R2_main > dw_main, "$R^2 > DW$ e il rischio di regressione spuria è concreto", "non si verifica $R^2 > DW$, ma questo non basta a escludere il rischio")))
+```
+
+### Residui e loro ACF
+
+```{r echo=FALSE, fig.align="center", fig.width=7, fig.height=2.6, out.width="90%"}
+u_ts <- ts(u_main, start = c(1990, 1), frequency = 4)
+par(mfrow = c(1, 2), mar = c(3.5, 3.5, 2.2, 0.8), mgp = c(2, 0.7, 0),
+    cex.main = 0.85, cex.lab = 0.75, cex.axis = 0.7)
+plot(u_ts, type = "l", col = "#7B3294", xlab = "Anno", ylab = "Residuo",
+     main = "Residui OLS (dip.: Prod. industriale)")
+abline(h = 0, lty = 2, col = "gray40")
+acf(u_main, lag.max = 20, main = "ACF dei residui OLS")
+par(mfrow = c(1, 1))
+```
+
+```{r echo=FALSE, results="asis"}
+ac <- acf(u_main, lag.max = 20, plot = FALSE)$acf[-1]
+soglia <- 1.96 / sqrt(length(u_main))
+n_fuori <- sum(abs(ac) > soglia)
+cat(sprintf("Il primo coefficiente di autocorrelazione dei residui è %.2f e %d dei primi 20 ritardi superano le bande al 95\\%% ($\\pm %.2f$). %s Residui molto persistenti, che si allontanano e ritornano lentamente verso lo zero, sono tipici di una regressione tra serie non cointegrate (residuo anch'esso I(1)); se invece le serie fossero cointegrate, i residui dovrebbero fluttuare attorno allo zero in modo stazionario. Solo il test del punto 4 può distinguere i due casi.\n",
+  ac[1], n_fuori, soglia,
+  ifelse(ac[1] > 0.7 && n_fuori >= 5,
+         "L'ACF decade lentamente: i residui sono molto persistenti.",
+         ifelse(n_fuori >= 5, "L'ACF mostra una persistenza rilevante.", "La persistenza dei residui è limitata."))))
+```
+
+## 4. Test di Engle--Granger
+
+La procedura di Engle--Granger si svolge in due passi: (1) stima OLS della relazione di lungo periodo (punto 3); (2) test ADF sui residui $\hat u_t$, **senza intercetta e senza trend** (i residui OLS hanno media nulla per costruzione): $$\Delta \hat u_t = \gamma\, \hat u_{t-1} + \sum_{i=1}^{k} \psi_i \Delta \hat u_{t-i} + e_t , \qquad H_0: \gamma = 0 \ \text{(nessuna cointegrazione)} .$$ Poiché i residui sono stimati, **non** si usano i valori critici ordinari dell'ADF, ma quelli di MacKinnon forniti nel testo (tre variabili, circa 100 osservazioni, regressione con intercetta): $-4.443$ (1%), $-3.828$ (5%), $-3.515$ (10%). Il training set ha 108 osservazioni, quindi i valori sono approssimati ma adeguati. Si rifiuta $H_0$ (e quindi si conclude per la cointegrazione) solo se la statistica è **inferiore** al valore critico.
+
+I ritardi $k$ sono scelti con il BIC (massimo 8) e, come nel punto 1, si controlla con Ljung--Box che i residui della regressione ausiliaria siano incorrelati, aumentando $k$ se necessario. Per confronto si riporta anche la scelta con l'AIC.
+
+```{r echo=FALSE}
+cv_eg <- c("1pct" = -4.443, "5pct" = -3.828, "10pct" = -3.515)
+
+engle_granger <- function(dep) {
+  reg <- setdiff(nomi, dep)                         # regressori nell'ordine: esportazioni, vendite, produzione
+  fml <- as.formula(paste(dep, "~", paste(reg, collapse = " + ")))
+  fit <- lm(fml, data = dati_lm)
+  u   <- residuals(fit)
+  list(dep = dep, reg = reg, fit = fit, u = u,
+       R2 = summary(fit)$r.squared,
+       dw = unname(dwtest(fit)$statistic),
+       adf_bic = adf_run(u, "none", crit = "BIC"),
+       adf_aic = adf_run(u, "none", crit = "AIC"))
+}
+
+eg_prod <- engle_granger("prod_industriale")
+```
+
+```{r echo=FALSE}
+riga_eg <- function(e, r, crit) {
+  data.frame(
+    Dip = etich_c[e$dep], Ritardi = r$k, Stat = sprintf("%.3f", r$stat), Crit = crit,
+    LB = sprintf("%.3f", r$lb_p),
+    d1 = ifelse(r$stat < cv_eg["1pct"],  "Rigetto", "Non rig."),
+    d5 = ifelse(r$stat < cv_eg["5pct"],  "Rigetto", "Non rig."),
+    d10 = ifelse(r$stat < cv_eg["10pct"], "Rigetto", "Non rig."),
+    stringsAsFactors = FALSE)
+}
+tab_eg1 <- rbind(riga_eg(eg_prod, eg_prod$adf_bic, "BIC"), riga_eg(eg_prod, eg_prod$adf_aic, "AIC"))
+rownames(tab_eg1) <- NULL
+colnames(tab_eg1) <- c("Variabile dip.", "Ritardi $k$", "Stat. ADF residui", "Criterio",
+                       "p-value LB (12)", "1\\% (-4.443)", "5\\% (-3.828)", "10\\% (-3.515)")
+kable(tab_eg1, caption = "Engle--Granger: ADF sui residui della regressione con Produzione industriale come dipendente",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"), font_size = 8)
+```
+
+```{r echo=FALSE, results="asis"}
+r <- eg_prod$adf_bic
+cat(sprintf("Con la Produzione industriale come variabile dipendente, la statistica ADF sui residui è $%.3f$ ($k=%d$, scelto con BIC), contro valori critici di $-4.443$, $-3.828$ e $-3.515$ (1\\%%, 5\\%%, 10\\%%). %s %s Il test di Ljung--Box sui residui della regressione ausiliaria dà p-value $%.3f$: %s\n",
+  r$stat, r$k,
+  ifelse(r$stat < cv_eg["10pct"],
+         paste0("Si rifiuta $H_0$ di assenza di cointegrazione al livello ", ifelse(r$stat < cv_eg["1pct"], "1\\%.", ifelse(r$stat < cv_eg["5pct"], "5\\%.", "10\\% (evidenza debole)."))),
+         "**Non si rifiuta $H_0$**: non c'è evidenza che i residui siano stazionari, quindi non emerge cointegrazione con questa normalizzazione."),
+  ifelse(abs(eg_prod$adf_aic$stat - r$stat) < 1e-8 || (eg_prod$adf_aic$stat < cv_eg["10pct"]) == (r$stat < cv_eg["10pct"]),
+         "La scelta dei ritardi con l'AIC porta alla stessa conclusione.",
+         "La scelta dei ritardi con l'AIC porta a una conclusione diversa: il risultato è sensibile al numero di ritardi."),
+  r$lb_p,
+  ifelse(r$lb_p >= alpha, "l'incorrelazione dei residui non è rifiutata, quindi la regressione ausiliaria è adeguata.",
+         "l'incorrelazione è rifiutata anche con il massimo di ritardi consentito: il test va letto con cautela.")))
+```
+
+## 5. Engle--Granger con le altre due variabili come dipendenti
+
+Si ripete la procedura usando a turno ciascuna delle tre serie come variabile dipendente. Se esistesse una vera relazione di cointegrazione, il risultato dovrebbe essere (asintoticamente) simile qualunque sia la normalizzazione; in campioni finiti può invece cambiare.
+
+```{r echo=FALSE}
+eg_esp  <- engle_granger("esportazioni")
+eg_ven  <- engle_granger("vendite")
+eg_list <- list(esportazioni = eg_esp, vendite = eg_ven, prod_industriale = eg_prod)
+
+tab_eg <- do.call(rbind, lapply(eg_list, function(e) {
+  cf <- coef(e$fit)
+  data.frame(
+    Dip = etich_c[e$dep],
+    Reg = paste(etich_c[e$reg], collapse = ", "),
+    b0 = sprintf("%.3f", cf[1]),
+    b1 = sprintf("%.3f", cf[2]),
+    b2 = sprintf("%.3f", cf[3]),
+    R2 = sprintf("%.3f", e$R2),
+    DW = sprintf("%.3f", e$dw),
+    k = e$adf_bic$k,
+    Stat = sprintf("%.3f", e$adf_bic$stat),
+    Dec = ifelse(e$adf_bic$stat < cv_eg["1pct"], "Rigetto 1\\%",
+          ifelse(e$adf_bic$stat < cv_eg["5pct"], "Rigetto 5\\%",
+          ifelse(e$adf_bic$stat < cv_eg["10pct"], "Rigetto 10\\%", "Non rigetto"))),
+    stringsAsFactors = FALSE)
+}))
+rownames(tab_eg) <- NULL
+colnames(tab_eg) <- c("Dipendente", "Regressori ($x_1$, $x_2$)", "$\\beta_0$", "$\\beta_1$", "$\\beta_2$",
+                      "$R^2$", "DW", "$k$", "Stat. ADF", "Decisione")
+kable(tab_eg, caption = "Engle--Granger con le tre possibili variabili dipendenti (valori critici di MacKinnon forniti)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"), font_size = 8)
+```
+
+*Nota:* $\beta_1$ e $\beta_2$ moltiplicano i regressori nell'ordine indicato nella seconda colonna.
+
+```{r echo=FALSE, fig.align="center", fig.width=7, fig.height=2.2, out.width="95%"}
+par(mfrow = c(1, 3), mar = c(3.5, 3.5, 2.2, 0.8), mgp = c(2, 0.7, 0),
+    cex.main = 0.8, cex.lab = 0.75, cex.axis = 0.7)
+for (v in nomi) {
+  plot(ts(eg_list[[v]]$u, start = c(1990, 1), frequency = 4), col = colori[v],
+       xlab = "Anno", ylab = "Residuo", main = paste("Residui, dip.:", etich_c[v]))
+  abline(h = 0, lty = 2, col = "gray40")
+}
+par(mfrow = c(1, 1))
+```
+
+```{r echo=FALSE, results="asis"}
+n_rig5  <- sum(sapply(eg_list, function(e) e$adf_bic$stat < cv_eg["5pct"]))
+n_rig10 <- sum(sapply(eg_list, function(e) e$adf_bic$stat < cv_eg["10pct"]))
+stats_eg <- sapply(eg_list, function(e) e$adf_bic$stat)
+
+cat("**Confronto e sensibilità alla normalizzazione.** Le statistiche ADF sui residui sono: ",
+    paste(sprintf("%s $%.3f$", etich_c[names(stats_eg)], stats_eg), collapse = "; "), ". ", sep = "")
+if (n_rig10 == 0) {
+  cat("In nessuna delle tre normalizzazioni la statistica scende sotto il valore critico del 10\\% ($-3.515$): **non si rifiuta mai l'ipotesi di assenza di cointegrazione**. Il risultato è quindi *robusto alla normalizzazione*: l'esito (assenza di evidenza di cointegrazione) è lo stesso qualunque variabile sia messa a sinistra. ")
+} else if (n_rig10 == 3) {
+  cat("In tutte e tre le normalizzazioni si rifiuta l'assenza di cointegrazione almeno al 10\\%: l'evidenza è coerente tra le normalizzazioni. ")
+} else {
+  cat(sprintf("L'assenza di cointegrazione è rifiutata (almeno al 10\\%%) solo in %d normalizzazione/i su 3: **il risultato dipende dalla variabile scelta come dipendente**, il che è un segnale di fragilità dell'evidenza e un limite noto della procedura. ", n_rig10))
+}
+dwv <- sapply(eg_list, function(e) e$dw); r2v <- sapply(eg_list, function(e) e$R2)
+cat(sprintf("Si nota inoltre che in tutte le regressioni la statistica DW è molto bassa (da %.2f a %.2f) rispetto ai rispettivi $R^2$ (da %.2f a %.2f), segno di forte persistenza dei residui. L'$R^2$ differisce molto tra le normalizzazioni perché non è simmetrico: dipende da quanta parte della variabilità della variabile dipendente scelta è spiegata dalle altre.\n\n",
+            min(dwv), max(dwv), min(r2v), max(r2v)))
+
+cat("**Interpretazione economica.** ")
+if (n_rig5 == 0 && n_rig10 == 0) {
+  cat("Poiché non emerge evidenza di cointegrazione, **non** si attribuisce significato economico di equilibrio di lungo periodo ai coefficienti della tabella: in assenza di cointegrazione sono stime di una relazione plausibilmente spuria, e i residui non si possono interpretare come scostamenti temporanei da un equilibrio (essi sembrano invece persistere). Questo risultato è coerente con la scelta dei Laboratori 1--4 di modellare le tre serie con un VAR sulle differenze logaritmiche: l'analisi di breve periodo non risulta omettere un termine di correzione dell'errore, almeno secondo la procedura di Engle--Granger. Non si procede quindi alla stima di un VECM sulla base di questo test, e il mancato rigetto non prova l'assenza assoluta di una relazione di lungo periodo (il test ha bassa potenza in campioni di circa 100 osservazioni, e la crisi del 2008 e le evoluzioni strutturali dell'economia italiana potrebbero averla mascherata).\n\n")
+} else {
+  cand <- names(which(sapply(eg_list, function(e) e$adf_bic$stat < cv_eg["10pct"])))
+  cat(sprintf("Emerge evidenza di cointegrazione per la/le normalizzazione/i con dipendente: %s. In tal caso i coefficienti $\\beta_1,\\beta_2$ vanno letti come **elasticità di lungo periodo** (variazione percentuale di equilibrio della variabile dipendente per una variazione dell'1\\%% di ciascun regressore) e il residuo $\\hat u_t$ come **scostamento dall'equilibrio**: un residuo positivo indica che la dipendente è sopra il livello di lungo periodo implicato dalle altre due, e ci si attende un suo ritorno verso lo zero nel tempo. Poiché l'evidenza non è identica in tutte le normalizzazioni, la lettura va fatta con cautela e può essere approfondita con un test multivariato di Johansen e con la stima di un VECM (Laboratorio 6).\n\n",
+              paste(etich_c[cand], collapse = ", ")))
+}
+```
+
+### Limiti della procedura di Engle--Granger nel caso multivariato
+
+- **Dipendenza dalla normalizzazione.** Il test è condotto su una sola regressione scelta dal ricercatore; con tre variabili le normalizzazioni possibili sono tre e possono dare esiti diversi (punto 5).
+- **Una sola relazione.** Con tre variabili possono esistere fino a due relazioni di cointegrazione linearmente indipendenti. La procedura ne può individuare al più una, e se ne esistono due la regressione stimata è una loro combinazione non identificabile.
+- **Procedura in due passi.** I coefficienti del primo passo sono stimati ignorando la dinamica di breve periodo; gli errori standard non hanno distribuzione standard e non si può fare inferenza diretta su $\beta_1,\beta_2$ (si usa il solo test sui residui).
+- **Valori critici approssimati.** Dipendono dal numero di variabili, dalle componenti deterministiche e dalla numerosità; qui sono quelli forniti per circa 100 osservazioni, mentre il campione ne ha `r nrow(train_log)`.
+- **Bassa potenza e instabilità strutturale.** Il test ha poca potenza se il residuo è persistente, e rotture strutturali nel campione (ad esempio la crisi del 2008) possono nascondere o simulare la cointegrazione.
+- **Nessun modello congiunto.** Non stima simultaneamente equilibrio di lungo periodo e dinamica di breve (VECM) e non verifica quale variabile si aggiusti verso l'equilibrio; per questo si preferisce in genere il test di Johansen, che tratta le tre variabili in modo simmetrico.
+
+------------------------------------------------------------------------
+
+*Nota: L'intelligenza artificiale è stata utilizzata come strumento di supporto nella stesura del codice R, nella formattazione del documento R Markdown/LaTeX e come ausilio nella sintesi delle interpretazioni econometriche. Le scelte metodologiche, l'analisi dei dati e la verifica dei risultati restano a cura degli autori.*
