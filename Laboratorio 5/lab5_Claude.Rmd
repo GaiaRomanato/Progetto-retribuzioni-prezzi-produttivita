@@ -61,19 +61,14 @@ adf_run <- function(x, type, lags = NULL) {
 }
 ```
 
-**Domanda.** Le tre serie in log-livelli sono integrate di ordine uno? Esiste fra loro una relazione di equilibrio di lungo periodo?
-
-Tutte le analisi usano solo il **training set** fissato nel Laboratorio 4 (1990 Q1–2016 Q4: 108 log-livelli, 107 differenze); il test set resta riservato al confronto previsivo del Laboratorio 6.
-
 ### 1. Test ADF su log-livelli e differenze prime
 
-Il test ADF stima la regressione ausiliaria
-$$\Delta x_t=\alpha+\gamma t+\delta x_{t-1}+\sum_{j=1}^{p}\beta_j\Delta x_{t-j}+\varepsilon_t,\qquad H_0:\delta=0\ (\text{radice unitaria})\quad H_1:\delta<0,$$
-e confronta la statistica $\tau$ con i valori critici di Dickey–Fuller (non con quelli della $t$ di Student): si rifiuta $H_0$ se $\tau$ è minore del valore critico.
+Si vuole analizzare l'ordine di integrazione delle tre serie economiche italiane (Esportazioni reali, Vendite al dettaglio e Produzione Industriale) valutandole esclusivamente sul **training set** ($1990\text{ Q1} - 2016\text{ Q4}$, $N = 108$ osservazioni nei log-livelli, $N = 107$ nelle differenze prime). L'analisi è condotta tramite il test **Augmented Dickey-Fuller (ADF)** sia sui log-livelli ($x_{jt} = \log(y_{jt})$) sia sulle differenze prime ($\Delta x_{jt}$).
 
-**Componenti deterministiche.** Per i log-livelli si parte dal modello più generale, con costante e trend (`type = "trend"`), e lo si semplifica con la procedura sequenziale delle dispense: se $\tau_3$ non rifiuta, si usa $\phi_3$ ($H_0:\delta=\gamma=0$) per decidere se togliere il trend; nel modello con sola costante si usa $\tau_2$ e poi $\phi_1$ ($H_0:\delta=\alpha=0$); infine $\tau_1$ nel modello senza termini deterministici. Partire dal trend è coerente con il Laboratorio 1, dove le esportazioni mostravano un chiaro andamento crescente, mentre vendite e produzione apparivano senza trend evidente. Per le differenze prime si usa il modello con **sola costante** (`type = "drift"`): nel Laboratorio 1 le differenze oscillavano attorno a una media costante (il VAR(2) è stimato con la sola costante), e un trend nelle differenze implicherebbe un trend quadratico nei livelli, poco plausibile.
+La specificazione delle componenti deterministiche rispetta le evidenze emerse nei laboratori precedenti:
 
-**Ritardi.** Il numero $p$ di differenze ritardate è scelto con l'**AIC** fra 1 e `r lag_max` (due anni, lo stesso massimo usato in `VARselect()` nel Laboratorio 1, dove l'AIC aveva indicato il VAR(2)); `ur.df()` confronta i ritardi sullo stesso campione, per cui le regressioni usano 99 osservazioni nei livelli e 98 nelle differenze. L'assenza di autocorrelazione nei residui delle regressioni ausiliarie è verificata con il test di Ljung–Box a 8 ritardi, come nel Laboratorio 2.
+- **Componenti deterministiche**: Per i log-livelli si parte dal modello più generale, con costante e trend, e lo si semplifica con la procedura sequenziale delle dispense: se $\tau_3$ non rifiuta, si usa $\phi_3$ ($H_0:\delta=\gamma=0$) per decidere se togliere il trend; nel modello con sola costante si usa $\tau_2$ e poi $\phi_1$ ($H_0:\delta=\alpha=0$); infine $\tau_1$ nel modello senza termini deterministici. Partire dal trend è coerente con il Laboratorio 1, dove le esportazioni mostravano un chiaro andamento crescente, mentre vendite e produzione apparivano senza trend evidente. Per le differenze prime si usa il modello con sola costante, dato che nel Laboratorio 1 le differenze oscillavano attorno a una media costante (il VAR(2) è stimato con la sola costante), e un trend nelle differenze implicherebbe un trend quadratico nei livelli, poco plausibile.
+- **Ritardi**: Il numero $p$ di differenze ritardate è scelto mediante l'**AIC** fra 1 e 8 (due anni, lo stesso massimo usato nel Laboratorio 1, dove l'AIC aveva indicato il VAR(2)); vengono confrontati i ritardi sullo stesso campione, per cui le regressioni usano 99 osservazioni nei livelli e 98 nelle differenze. L'assenza di autocorrelazione nei residui delle regressioni ausiliarie è verificata con il test di Ljung–Box a 8 ritardi, come nel Laboratorio 2.
 
 ```{r}
 # Procedura sequenziale sui log-livelli: tutti i passi, per tutte le serie
@@ -114,7 +109,7 @@ e_tr <- seq_liv$esportazioni$trend
 cv_tau3 <- e_tr$cval["tau3", ]
 ```
 
-Per **vendite** e **produzione industriale** la procedura scende fino al modello senza termini deterministici: $\tau_3$ e $\tau_2$ non rifiutano, $\phi_3$ e $\phi_1$ sono molto lontani dai valori critici (trend e costante non servono sotto la radice unitaria) e anche $\tau_1$ non rifiuta. Per le **esportazioni**, invece, la statistica $\tau_3=$ `r f3(e_tr$stat["tau3"])` coincide di fatto con il valore critico al 5\% (`r f2(cv_tau3["5pct"])`): rifiuta al 10\% (`r f2(cv_tau3["10pct"])`) ma non all'1\% (`r f2(cv_tau3["1pct"])`). Seguendo la procedura alla lettera ci si fermerebbe qui (serie stazionaria attorno a un trend), ma il risultato è al limite e va approfondito (punto 2). La Tabella 2 riassume i sei test adottati.
+Per Vendite e Produzione Industriale la procedura scende fino al modello senza termini deterministici: $\tau_3$ e $\tau_2$ non rifiutano, $\phi_3$ e $\phi_1$ sono molto lontani dai valori critici (trend e costante non servono sotto la radice unitaria) e anche $\tau_1$ non rifiuta. Per le Esportazioni, invece, la statistica $\tau_3=$ `r f3(e_tr$stat["tau3"])` coincide di fatto con il valore critico al 5% (`r f2(cv_tau3["5pct"])`): rifiuta al 10% (`r f2(cv_tau3["10pct"])`) ma non all'1% (`r f2(cv_tau3["1pct"])`). Seguendo la procedura alla lettera ci si fermerebbe qui (serie stazionaria attorno a un trend), ma il risultato è al limite e va approfondito (pagina seguente). La Tabella 2 riassume i sei test adottati.
 
 ```{r}
 # Specificazione finale per ciascuna serie in log-livelli
@@ -169,9 +164,7 @@ bic_p  <- sapply(bic_fit, function(x) x["p"]);  names(bic_p)  <- names(bic_fit)
 bic_lb <- sapply(bic_fit, function(x) x["lb"]); names(bic_lb) <- names(bic_fit)
 ```
 
-Sulle **differenze prime** il test rifiuta la radice unitaria per tutte e tre le serie. Per le vendite il rifiuto è meno netto (solo al 5\%), con `r p_diff["vendite"]` ritardi scelti dall'AIC.
-
-**Diagnostica.** I p-value di Ljung–Box vanno da `r f3(min(c(lb_liv, lb_diff)))` a `r f3(max(c(lb_liv, lb_diff)))`: al 5\% non c'è autocorrelazione residua rilevante in nessuna regressione ausiliaria, quindi i ritardi scelti bastano a "ripulire" la dinamica. L'AIC sceglie pochi ritardi per le esportazioni (`r p_liv["esportazioni"]`) ma molti per vendite (`r p_liv["vendite"]`, il massimo consentito) e produzione (`r p_liv["prod_industriale"]`): con il BIC (prova non riportata in tabella) si scenderebbe a `r bic_p["vendite"]` e `r bic_p["prod_industriale"]` ritardi, ma i residui avrebbero p-value di Ljung–Box di `r f3(bic_lb["vendite"])` e `r f3(bic_lb["prod_industriale"])`, cioè autocorrelazione al limite o significativa: per questo si preferisce l'AIC.
+Sulle differenze prime il test rifiuta la radice unitaria per tutte e tre le serie. Per le vendite il rifiuto è meno netto (solo al 5%), con `r p_diff["vendite"]` ritardi scelti dall'AIC. I p-value di Ljung–Box vanno da `r f3(min(c(lb_liv, lb_diff)))` a `r f3(max(c(lb_liv, lb_diff)))`: al 5% non c'è autocorrelazione residua rilevante in nessuna regressione ausiliaria, quindi i ritardi scelti bastano a "ripulire" la dinamica. L'AIC sceglie pochi ritardi per le esportazioni (`r p_liv["esportazioni"]`) ma molti per vendite (`r p_liv["vendite"]`, il massimo consentito) e produzione (`r p_liv["prod_industriale"]`): con il BIC (prova non riportata in tabella) si scenderebbe a `r bic_p["vendite"]` e `r bic_p["prod_industriale"]` ritardi, ma i residui avrebbero p-value di Ljung–Box di `r f3(bic_lb["vendite"])` e `r f3(bic_lb["prod_industriale"])`, cioè autocorrelazione al limite o significativa: per questo si preferisce l'AIC.
 
 ### 2. Ordine di integrazione
 
@@ -191,13 +184,13 @@ kpss_diff <- lapply(var_names, function(v) ur.kpss(train_diff[, v], type = "mu",
 names(kpss_liv) <- names(kpss_diff) <- var_names
 ```
 
-Il risultato dubbio riguarda solo le esportazioni in livello. Lo si approfondisce in tre modi.
+Il risultato dubbio riguarda solo le esportazioni in livello. Lo si approfondisce in tre modi:
 
-(a) **Valori critici per il campione effettivo.** `ur.df()` sceglie i valori critici in base alla lunghezza della serie (107 differenze), cioè dalla riga per $T=250$ della tavola di Fuller. La regressione però usa solo `r e_tr$n` osservazioni: la riga per $T=100$ della stessa tavola dà un valore critico al 5\% di `r f2(cv_tau3_T100[2])`, e con questo valore $\tau_3=$ `r f3(e_tr$stat["tau3"])` **non** rifiuta (rifiuta solo al 10\%, `r f2(cv_tau3_T100[3])`).
+(a) **Valori critici per il campione effettivo**: la procedura del test ADF sceglie i valori critici in base alla lunghezza della serie (107 differenze), cioè dalla riga per $T=250$ della tavola di Fuller. La regressione però usa solo `r e_tr$n` osservazioni: la riga per $T=100$ della stessa tavola dà un valore critico al 5% di `r f2(cv_tau3_T100[2])`, e con questo valore $\tau_3=$ `r f3(e_tr$stat["tau3"])` non rifiuta (rifiuta solo al 10%, `r f2(cv_tau3_T100[3])`).
 
-(b) **Specificazione alternativa dei ritardi.** Il VAR(2) sulle differenze dei laboratori precedenti corrisponde a un VAR(3) nei livelli, cioè a 2 ritardi delle differenze. Con $p=2$ si ottiene $\tau_3=$ `r f3(e_p2$stat["tau3"])` (p-value LB `r f3(e_p2$lb)`), lontano da tutti i valori critici: il rifiuto con $p=1$ non è robusto.
+(b) **Specificazione alternativa dei ritardi**: il VAR(2) sulle differenze prime dei laboratori precedenti corrisponde a un VAR(3) nei livelli. Con $p=2$ si ottiene $\tau_3=$ `r f3(e_p2$stat["tau3"])` (p-value LB `r f3(e_p2$lb)`), lontano da tutti i valori critici: il rifiuto con $p=1$ non è robusto.
 
-(c) **Test KPSS** (complementare, con ipotesi nulla invertita: $H_0$ stazionarietà). Si usa la versione con trend per le esportazioni e con sola costante per vendite e produzione, coerentemente con i termini deterministici visti sopra; ritardi della varianza di lungo periodo `lags = "short"` (`r kpss_liv[[1]]@lag`).
+(c) **Test KPSS** (complementare, con ipotesi nulla invertita: $H_0$ stazionarietà): si usa la versione con trend per le esportazioni e con sola costante per vendite e produzione, coerentemente con i termini deterministici visti sopra; si utilizza un numero ridotto di ritardi per la stima della varianza di lungo periodo(`r kpss_liv[[1]]@lag` ).
 
 ```{r}
 kp_cv <- function(k) k@cval[1, c("1pct", "5pct", "10pct")]
@@ -224,15 +217,13 @@ rif_liv_5 <- kl > sapply(kpss_liv, function(k) k@cval[1, "5pct"])
 rif_dif   <- kd > sapply(kpss_diff, function(k) k@cval[1, "10pct"])
 ```
 
-Il KPSS rifiuta la stazionarietà dei log-livelli per tutte e tre le serie (per le esportazioni anche all'1\%, quindi la stazionarietà attorno al trend è respinta; per vendite e produzione al 5\%), e non la rifiuta per nessuna delle differenze nemmeno al 10\%. ADF e KPSS portano quindi alla stessa conclusione.
+Il KPSS rifiuta la stazionarietà dei log-livelli per tutte e tre le serie (per le esportazioni anche all'1%, quindi la stazionarietà attorno al trend è respinta; per vendite e produzione al 5%), e non la rifiuta per nessuna delle differenze nemmeno al 10%. ADF e KPSS portano quindi alla stessa conclusione.
 
-**Conclusione sull'ordine di integrazione.** Le tre serie sono **plausibilmente I(1)**: radice unitaria non rifiutata nei livelli (per le esportazioni dopo gli approfondimenti), rifiutata nelle differenze, e risultati KPSS concordi. Questo giustifica a posteriori il VAR in differenze usato nei Laboratori 1–4. Due cautele: il mancato rifiuto dell'ADF non dimostra che la serie sia I(1), e con circa 100 osservazioni il test ha poca potenza; inoltre le esportazioni hanno una crescita con forti rotture (crisi del 2008), che può rendere incerta la scelta fra trend deterministico e stocastico. Per vendite e produzione non serve una costante sotto la radice unitaria (assenza di deriva), mentre per le esportazioni la crescita media è evidente: le tre serie hanno quindi comportamenti di lungo periodo diversi, aspetto rilevante per la cointegrazione.
+Si conclude che le tre serie sono plausibilmente $I(1)$: nei livelli non si rifiuta l’ipotesi di radice unitaria (per le esportazioni dopo ulteriori verifiche), mentre la si rifiuta nelle prime differenze; i risultati sono coerenti con quelli del test KPSS. Questo giustifica a posteriori il VAR in differenze usato nei Laboratori 1–4. Sono necessarie due cautele: il mancato rifiuto dell'ADF non dimostra che la serie sia $I(1)$, e con circa 100 osservazioni il test ha poca potenza; inoltre le esportazioni hanno una crescita con forti rotture (crisi del 2008), che può rendere incerta la scelta fra trend deterministico e stocastico. Per vendite e produzione non serve una costante sotto la radice unitaria (assenza di deriva), mentre per le esportazioni la crescita media è evidente: le tre serie hanno quindi comportamenti di lungo periodo diversi, aspetto rilevante per la cointegrazione.
 
 ### 3. Relazione di lungo periodo stimata con OLS
 
-Si stima con OLS sul training set
-$$x_{3t}=\beta_0+\beta_1x_{1t}+\beta_2x_{2t}+u_t,$$
-con $x_{3t}$ = log produzione industriale, $x_{1t}$ = log esportazioni e $x_{2t}$ = log vendite al dettaglio. La produzione è scelta come variabile dipendente perché, dal lato economico, l'offerta industriale risponde alla domanda estera (esportazioni) e interna (vendite); è anche la variabile la cui equazione è stata interpretata nel Laboratorio 1. Essendo tutte in logaritmi, $\beta_1$ e $\beta_2$ si leggono come **elasticità di lungo periodo**.
+Si stima con OLS sul training set $$x_{3t}=\beta_0+\beta_1x_{1t}+\beta_2x_{2t}+u_t,$$ con $x_{3t}$ = log produzione industriale, $x_{1t}$ = log esportazioni e $x_{2t}$ = log vendite al dettaglio. La produzione è scelta come variabile dipendente perché, dal lato economico, l'offerta industriale risponde alla domanda estera (esportazioni) e interna (vendite); è anche la variabile la cui equazione è stata interpretata nel Laboratorio 1. Essendo tutte in logaritmi, $\beta_1$ e $\beta_2$ si leggono come elasticità di lungo periodo.
 
 ```{r}
 # Regressioni statiche in log-livelli con ciascuna delle tre variabili come dipendente
@@ -255,7 +246,10 @@ kable(tab_ols, caption = sprintf("Regressione di lungo periodo della produzione 
   kable_styling(latex_options = c("hold_position"), font_size = 9)
 ```
 
-Le stime indicano un'elasticità della produzione alle vendite pari a `r f3(coef(m3)["vendite"])` e alle esportazioni pari a `r f3(coef(m3)["esportazioni"])`, con $R^2=$ `r f3(summary(m3)$r.squared)`. Il segno positivo di entrambi i coefficienti è economicamente sensato, ma l'elasticità alle vendite, maggiore di uno, è poco plausibile come relazione strutturale, e quella alle esportazioni è molto piccola nonostante la forte correlazione fra le differenze di esportazioni e produzione vista nel Laboratorio 1. Soprattutto, **errori standard, statistiche $t$ e $R^2$ non hanno la distribuzione usuale** quando le variabili sono I(1): se le serie non sono cointegrate la regressione è **spuria**, con $R^2$ elevati e $t$ significativi anche senza alcun legame reale. Un segnale tipico (Granger–Newbold) è un Durbin–Watson molto basso e inferiore all'$R^2$: qui DW $=$ `r f3(dw(m3))` contro $R^2=$ `r f3(summary(m3)$r.squared)`.
+Le stime indicano un'elasticità della produzione alle vendite pari a `r f3(coef(m3)["vendite"])` e alle esportazioni pari a `r f3(coef(m3)["esportazioni"])`, con $R^2=$ `r f3(summary(m3)$r.squared)`. Il segno positivo di entrambi i coefficienti è economicamente sensato, ma l'elasticità alle vendite, maggiore di uno, è poco plausibile come relazione strutturale, e quella alle esportazioni è molto piccola nonostante la forte correlazione fra le differenze di esportazioni e produzione vista nel Laboratorio 1.
+
+Un problema importante nelle regressioni tra variabili $I(1)$ è il rischio di regressione spuria. In assenza di cointegrazione, le serie possono presentare andamenti apparentemente simili a causa dei rispettivi trend stocastici, pur non essendo legate da alcuna relazione economica di lungo periodo. La regressione può quindi restituire un $R^2$ elevato e statistiche $t$ apparentemente significative, anche quando non esiste un legame effettivo tra le variabili. In queste condizioni, gli stimatori OLS e le relative statistiche inferenziali non hanno le distribuzioni asintotiche usuali, per cui i test di significatività convenzionali non sono attendibili.\
+Un possibile segnale diagnostico è quello suggerito da Granger e Newbold: un valore della statistica Durbin–Watson particolarmente basso e inferiore all'($R^2$) può indicare una regressione spuria. Nel nostro caso si nota che DW = `r f3(dw(m3))` è minore di $R^2$ = `r f3(summary(m3)$r.squared)`; questo costituisce un campanello d'allarme, ma non rappresenta un test formale: la valutazione deve essere condotta verificando la presenza di cointegrazione tra le variabili.
 
 ```{r fig.align="center", fig.width=7.2, fig.height=3.6, out.width="100%", fig.cap="Residui delle tre regressioni di lungo periodo (in alto) e loro ACF (in basso), training set."}
 colors <- c(esportazioni = "#D73027", vendite = "#2878B5", prod_industriale = "#238B45")
@@ -285,13 +279,11 @@ min_u3 <- min(u3); t_min_u3 <- time(u3)[which.min(u3)]
 lab_q <- function(t) paste0(floor(t + 1e-6), " Q", round((t - floor(t + 1e-6)) * 4) + 1)
 ```
 
-I residui della regressione della produzione (primo pannello) restano lontani da zero per periodi lunghi: sono positivi quasi ininterrottamente dalla metà degli anni '90 ai primi anni 2000, poi crollano con la crisi del 2008 (minimo `r f3(min_u3)` in `r lab_q(t_min_u3)`) e rientrano solo lentamente. L'ACF è elevata e decresce in modo graduale (`r f2(acf1["prod_industriale"])` al primo ritardo, fuori dalle bande fino al ritardo `r lag_sig["prod_industriale"]`). Gli scostamenti dalla "relazione" sono quindi molto persistenti e i residui potrebbero non essere stazionari: il rischio di regressione spuria è concreto e va verificato formalmente. Ancora più evidente è il caso con le esportazioni come dipendente (ultimo pannello), dove i residui hanno un chiaro andamento crescente e un'ACF che decade lentissimamente.
+I residui della regressione della produzione (primo pannello) restano lontani da zero per periodi lunghi: sono positivi quasi ininterrottamente dalla metà degli anni '90 ai primi anni 2000, poi crollano con la crisi del 2008 (minimo `r f3(min_u3)` in `r lab_q(t_min_u3)`) e rientrano solo lentamente. L'ACF è elevata e decresce in modo graduale (`r f2(acf1["prod_industriale"])` al primo ritardo, fuori dalle bande fino al ritardo `r lag_sig["prod_industriale"]`). Gli scostamenti dalla "relazione" sono quindi molto persistenti e i residui potrebbero non essere stazionari: il rischio di regressione spuria è concreto e va verificato formalmente. Ancora più evidente è il caso con le esportazioni come dipendente (ultimo pannello), dove i residui hanno un chiaro andamento crescente e un'ACF che decade molto lentamente.
 
 ### 4. Procedura di Engle–Granger
 
-Se le serie sono cointegrate, i residui $\hat u_t$ sono stazionari. Si applica quindi l'ADF ai residui **senza costante e senza trend** (i residui OLS hanno già media nulla):
-$$\Delta\hat u_t=\delta\hat u_{t-1}+\sum_{j=1}^{p}\gamma_j\Delta\hat u_{t-j}+e_t,\qquad H_0:\delta=0\ (\text{nessuna cointegrazione}).$$
-I ritardi sono scelti con l'**AIC** (massimo `r lag_max`); se i residui della regressione ausiliaria mostrano autocorrelazione (Ljung–Box(8) con p-value $<0.05$) si aggiunge un ritardo alla volta finché scompare. Poiché $\hat u_t$ è stimato, i valori critici non sono quelli dell'ADF ordinario ma quelli di MacKinnon per tre variabili, circa 100 osservazioni e una regressione con costante: $-4.443$ (1\%), $-3.828$ (5\%), $-3.515$ (10\%).
+Se le serie sono cointegrate, i residui $\hat u_t$ sono stazionari. Si applica quindi l'ADF ai residui **senza costante e senza trend** (i residui OLS hanno già media nulla): $$\Delta\hat u_t=\delta\hat u_{t-1}+\sum_{j=1}^{p}\gamma_j\Delta\hat u_{t-j}+e_t,\qquad H_0:\delta=0\ (\text{nessuna cointegrazione}).$$ I ritardi sono scelti con l'**AIC** (massimo `r lag_max`); se i residui della regressione ausiliaria mostrano autocorrelazione (Ljung–Box(8) con p-value $<0.05$) si aggiunge un ritardo alla volta finché scompare. Poiché $\hat u_t$ è stimato, i valori critici non sono quelli dell'ADF ordinario ma quelli di MacKinnon per tre variabili, circa 100 osservazioni e una regressione con costante: $-4.443$ (1%), $-3.828$ (5%), $-3.515$ (10%).
 
 ```{r}
 cv_eg <- c("1%" = -4.443, "5%" = -3.828, "10%" = -3.515)   # MacKinnon, 3 variabili, T circa 100
@@ -334,7 +326,7 @@ kable(tab_eg, caption = "Test di Engle--Granger con le tre normalizzazioni (trai
   kable_styling(latex_options = c("hold_position", "scale_down"))
 ```
 
-Con la produzione industriale come dipendente la statistica è $\tau=$ `r f3(eg$prod_industriale$stat["tau1"])` (`r eg$prod_industriale$p` ritardo, p-value LB `r f3(eg$prod_industriale$lb)`), molto lontana anche dal valore critico al 10\% ($-3.515$): **non si rifiuta l'ipotesi di assenza di cointegrazione**. La relazione stimata al punto 3 va quindi considerata **spuria** e i suoi coefficienti non vanno interpretati come elasticità di equilibrio. Si noti che con i valori critici dell'ADF ordinario senza termini deterministici ($-1.95$ al 5\%) si sarebbe concluso, erroneamente, a favore della cointegrazione.
+Con la produzione industriale come dipendente la statistica è $\tau=$ `r f3(eg$prod_industriale$stat["tau1"])` (`r eg$prod_industriale$p` ritardo, p-value LB `r f3(eg$prod_industriale$lb)`), molto lontana anche dal valore critico al 10% ($-3.515$): **non si rifiuta l'ipotesi di assenza di cointegrazione**. La relazione stimata al punto 3 va quindi considerata **spuria** e i suoi coefficienti non vanno interpretati come elasticità di equilibrio. Si noti che con i valori critici dell'ADF ordinario senza termini deterministici ($-1.95$ al 5%) si sarebbe concluso, erroneamente, a favore della cointegrazione.
 
 ### 5. Sensibilità alla normalizzazione e limiti
 
