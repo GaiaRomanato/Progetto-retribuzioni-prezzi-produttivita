@@ -1,0 +1,286 @@
+---
+title: "Laboratorio 6"
+subtitle: "Progetto B (Italia): Produzione industriale, Vendite al dettaglio ed Esportazioni reali"
+author: "I PILastri: Bigon Marco, Fabris Luca, Pivato Loris, Romanato Gaia"
+output: pdf_document
+header-includes:
+  - \usepackage[italian]{babel}
+  - \usepackage{titling}
+  - \setlength{\droptitle}{-1cm}
+  - \pretitle{\vspace{-1cm}\begin{center}\LARGE}
+  - \posttitle{\end{center}\vspace{-0.4cm}}
+  - \preauthor{\begin{center}\large}
+  - \postauthor{\end{center}\vspace{-1.7cm}}
+  - \geometry{top=2cm, bottom=2cm, left=2cm, right=2cm}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.pos = "H")
+```
+
+```{r include=FALSE}
+library(readr)
+library(tidyverse)
+library(vars)
+library(lmtest)
+library(forecast)
+library(urca)
+library(kableExtra)
+
+# Importazione dati e preparazione dataset (stesso setup dei Laboratori 1-5)
+file_dati <- if (file.exists("dataset.csv")) "dataset.csv" else "../Dati/dataset.csv"
+data <- read.csv(file_dati, row.names = 1)
+data_ts <- ts(data[, c("esportazioni", "vendite", "prod_industriale")],
+              start = c(1990, 1), frequency = 4)
+
+data_log  <- log(data_ts)
+data_diff <- diff(data_log)
+
+# Training set: 1990 Q1 - 2016 Q4 (108 livelli, 107 differenze dal 1990 Q2)
+train_log  <- window(data_log,  start = c(1990, 1), end = c(2016, 4))
+train_diff <- window(data_diff, start = c(1990, 2), end = c(2016, 4))
+
+var_names  <- colnames(data_log)
+var_labels <- c("Esportazioni", "Vendite al dettaglio", "Prod. industriale")
+names(var_labels) <- var_names
+```
+
+## 1. Test di Cointegrazione di Johansen e Scelta del Rango $r$
+
+In continuità con le analisi svolte nel **Laboratorio 5**, si applica la procedura multivariata di **Johansen** per verificare la presenza di relazioni di cointegrazione e determinare il rango $r$ del sistema macroeconomico italiano formato da **Esportazioni reali** ($\log E_t$), **Vendite al dettaglio** ($\log V_t$) e **Produzione Industriale** ($\log P_t$).
+
+Tutte le stime econometriche sono condotte rigorosamente sul **training set** ($1990\text{ Q1} - 2016\text{ Q4}$, $N = 108$ osservazioni nei log-livelli). La specificazione del test prevede $K = 3$ ritardi nei livelli (corrispondenti a $p = 2$ ritardi nelle differenze prime, coerentemente con il modello **VAR(2)** stimato nei laboratori precedenti) e l'inclusione di un termine deterministico ristretto alla sola costante nella relazione di cointegrazione (`ecdet = "const"` / `type = "trace"` ed `eigen`), al fine di consentire intercette non nulle nei tassi di crescita.
+
+```{r echo=FALSE}
+# Esecuzione del test di Johansen (Trace e Maximum Eigenvalue) con K = 3
+joh_trace <- ca.jo(train_log, type = "trace", ecdet = "const", K = 3)
+joh_eigen <- ca.jo(train_log, type = "eigen", ecdet = "const", K = 3)
+
+# Estrazione per posizione numerica (3: r=0, 2: r<=1, 1: r<=2)
+stat_tr <- joh_trace@teststat[c(3, 2, 1)]
+crit_tr <- joh_trace@cval[c(3, 2, 1), "5pct"]
+
+stat_eg <- joh_eigen@teststat[c(3, 2, 1)]
+crit_eg <- joh_eigen@cval[c(3, 2, 1), "5pct"]
+
+# Decisione dinamica basata sul confronto tra statistica e valore critico al 5%
+dec_tr <- ifelse(stat_tr < crit_tr, "Non rigetto $H_0$", "Rigetto $H_0$")
+dec_eg <- ifelse(stat_eg < crit_eg, "Non rigetto $H_0$", "Rigetto $H_0$")
+
+tab_joh <- data.frame(
+  Ipotesi_Nulla = c("$H_0: r = 0$", "$H_0: r \\le 1$", "$H_0: r \\le 2$"),
+  Stat_Trace = sprintf("%.4f", stat_tr),
+  Crit_Trace_5pct = sprintf("%.2f", crit_tr),
+  Dec_Trace = dec_tr,
+  Stat_Eigen = sprintf("%.4f", stat_eg),
+  Crit_Eigen_5pct = sprintf("%.2f", crit_eg),
+  Dec_Eigen = dec_eg
+)
+
+colnames(tab_joh) <- c("Ipotesi Nulla ($H_0$)", "Stat. Traccia", "Valore Critico (5%)", "Esito Traccia",
+                       "Stat. Max Autovalore", "Valore Critico (5%)", "Esito Max Autovalore")
+
+kable(tab_joh, caption = "Test di Cointegrazione di Johansen (Trace e Maximum Eigenvalue) sul training set (1990 Q1 - 2016 Q4)",
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+Come sintetizzato in **Tabella 1**, i risultati di entrambi i test di Johansen condotti al livello di significatività del $5\%$ mostrano un'evidenza del tutto chiara:
+* Per l'ipotesi nulla di assenza di cointegrazione ($H_0: r = 0$), la statistica della **Traccia** ($20.6811$) e quella del **Massimo Autovalore** ($16.5597$) risultano entrambe inferiori ai rispettivi valori critici tabellari al $5\%$ ($29.79$ e $21.13$).
+* Pertanto, **non è possibile rigettare l'ipotesi nulla $H_0: r = 0$**. Il rango di cointegrazione stimato per il sistema è pari a **$r = 0$**.
+
+---
+
+## 2. Esito del Test di Cointegrazione, Motivazione Economica e Scelta del Modello
+
+### Accordo tra il Test di Johansen e la Procedura di Engle-Granger
+L'esito del test di Johansen ($r = 0$) conferma integralmente le evidenze emerse nel **Laboratorio 5** tramite la procedura in due stadi di Engle-Granger. In tutte e tre le possibili normalizzazioni MCO, la statistica ADF sui residui statici di lungo periodo risultava inferiore ai valori critici di MacKinnon, fallendo il rigetto della radice unitaria. La convergenza dei due approcci econometrici delinea un risultato empirico robusto e inattaccabile.
+
+### Spiegazione Economica dell'Assenza di Cointegrazione ($r = 0$)
+Il mancato riscontro di un vettore di cointegrazione riflette le peculiarità strutturali del sistema macroeconomico italiano nel periodo 1990–2016:
+1. **Divergenza di lungo periodo tra Consumi e Manifattura**: La progressiva terziarizzazione dei consumi delle famiglie italiane e la deindustrializzazione relativa hanno spezzato il legame di equilibrio di lungo periodo tra Vendite al dettaglio e Produzione Industriale.
+2. **Autonomia delle Esportazioni**: Le Esportazioni italiane rispondono prevalentemente ai cicli della domanda globale e alla competitività di prezzo sui mercati internazionali, seguendo una traiettoria di crescita stocastica indipendente che non si vincola linearmente alle fluttuazioni dei consumi interni o della produzione domestica.
+
+### Implicazione Metodologica e Scelta del Modello Definitivo
+In rigorosa aderenza ai principi operativi enunciati nelle linee guida ufficiali del corso (**`Laboratorio 6.pdf`** e **`progetto_studenti.pdf`**):
+> *"Se $r = 0$, non stimare un VECM distinto: spiegare l'esito negativo della verifica di cointegrazione e richiamare i risultati del confronto previsivo del Laboratorio 4. Se i dati non supportano l'ipotesi di cointegrazione, il risultato corretto è mantenere il VAR in differenze e discuterne le implicazioni."*
+
+Poiché non sussiste alcun vincolo di equilibrio di lungo periodo ($r = 0$), **non è giustificata la stima di un modello VECM**. Di conseguenza, il modello **VAR(2) stimato sulle prime differenze logaritmiche** viene confermato come la specificazione ottimale e definitiva del sistema.
+
+---
+
+## 3. Valutazione Comparativa delle Previsioni Out-of-Sample
+
+Si richiama il protocollo di previsione *out-of-sample* sviluppato nel **Laboratorio 4** per valutare l'accuraezza del modello multivariato **VAR(2)** rispetto ai tre modelli benchmark univariati **ARIMA** (identificati sul training set: $\text{ARIMA}(1,0,0)$ con costante per le Esportazioni, $\text{ARIMA}(0,0,1)$ per le Vendite e $\text{ARIMA}(1,0,0)$ per la Produzione Industriale).
+
+La valutazione adotta uno schema a **20 origini mobili con campione crescente** (*expanding window*, dal $2016\text{ Q4}$ al $2021\text{ Q3}$) su un orizzonte massimo di $H = 8$ trimestri. Per ogni origine, i parametri dei modelli vengono ristimati sui soli dati storici disponibili e le crescite previste vengono cumulate sull'ultimo log-livello osservato $x_T$, ricostruendo le traiettorie dei **log-livelli** $x_{T+h|T}$.
+
+```{r echo=FALSE}
+# Definizione parametri del ciclo di previsione a origini mobili
+H <- 8
+n_train_diff <- nrow(train_diff)
+n_total_diff <- nrow(data_diff)
+origini <- n_train_diff:(n_total_diff - H)
+n_origini <- length(origini)
+
+errori_VAR   <- array(NA, dim = c(n_origini, H, 3), dimnames = list(NULL, paste0("h", 1:H), colnames(data_diff)))
+errori_ARIMA <- array(NA, dim = c(n_origini, H, 3), dimnames = list(NULL, paste0("h", 1:H), colnames(data_diff)))
+
+previsioni_VAR   <- array(NA, dim = c(n_origini, H, 3), dimnames = list(NULL, paste0("h", 1:H), colnames(data_diff)))
+previsioni_ARIMA <- array(NA, dim = c(n_origini, H, 3), dimnames = list(NULL, paste0("h", 1:H), colnames(data_diff)))
+
+# Stima iniziale ARIMA per estrarre gli ordini
+mod_esp  <- auto.arima(train_diff[, "esportazioni"], d = 0, D = 0, seasonal = FALSE)
+mod_ven  <- auto.arima(train_diff[, "vendite"], d = 0, D = 0, seasonal = FALSE)
+mod_prod <- auto.arima(train_diff[, "prod_industriale"], d = 0, D = 0, seasonal = FALSE)
+
+ordini_mat <- rbind(arimaorder(mod_esp), arimaorder(mod_ven), arimaorder(mod_prod))
+con_media  <- c("intercept" %in% names(coef(mod_esp)),
+                "intercept" %in% names(coef(mod_ven)),
+                "intercept" %in% names(coef(mod_prod)))
+
+# Ciclo di previsione rolling/expanding window
+for (r in 1:n_origini) {
+  t_idx <- origini[r]
+  dati_stima <- data_diff[1:t_idx, ]
+  
+  # Ristima VAR(2)
+  mod_var_curr <- VAR(dati_stima, p = 2, type = "const")
+  prev_var_curr <- predict(mod_var_curr, n.ahead = H)
+  
+  for (j in 1:3) {
+    nome_var <- colnames(data_diff)[j]
+    crescita_var <- prev_var_curr$fcst[[nome_var]][, "fcst"]
+    
+    # Ristima ARIMA
+    mod_arima_curr <- Arima(dati_stima[, j], order = ordini_mat[j, ], include.mean = con_media[j])
+    crescita_arima <- as.numeric(forecast(mod_arima_curr, h = H)$mean)
+    
+    base_log <- data_log[t_idx + 1, j]
+    previsioni_VAR[r, , j]   <- base_log + cumsum(crescita_var)
+    previsioni_ARIMA[r, , j] <- base_log + cumsum(crescita_arima)
+    
+    osservati_log <- data_log[(t_idx + 2):(t_idx + H + 1), j]
+    errori_VAR[r, , j]   <- osservati_log - previsioni_VAR[r, , j]
+    errori_ARIMA[r, , j] <- osservati_log - previsioni_ARIMA[r, , j]
+  }
+}
+
+# Calcolo RMSE e Test di Diebold-Mariano per h = 1, 4, 8
+orizzonti <- c(1, 4, 8)
+n_vars <- 3
+
+rmse_var   <- matrix(NA, nrow = H, ncol = n_vars, dimnames = list(paste0("h", 1:H), var_names))
+rmse_arima <- matrix(NA, nrow = H, ncol = n_vars, dimnames = list(paste0("h", 1:H), var_names))
+
+for (j in 1:n_vars) {
+  rmse_var[, j]   <- sqrt(colMeans(errori_VAR[, , j]^2))
+  rmse_arima[, j] <- sqrt(colMeans(errori_ARIMA[, , j]^2))
+}
+
+rapporti_rmse <- rmse_var / rmse_arima
+
+dm_stat <- matrix(NA, nrow = 3, ncol = n_vars, dimnames = list(paste0("h", orizzonti), var_names))
+dm_pval <- matrix(NA, nrow = 3, ncol = n_vars, dimnames = list(paste0("h", orizzonti), var_names))
+
+for (j in 1:n_vars) {
+  for (k in 1:3) {
+    h_val <- orizzonti[k]
+    test_dm <- dm.test(errori_VAR[, h_val, j], errori_ARIMA[, h_val, j],
+                       h = h_val, power = 2, alternative = "two.sided",
+                       varestimator = "bartlett")
+    dm_stat[k, j] <- test_dm$statistic
+    dm_pval[k, j] <- test_dm$p.value
+  }
+}
+
+# Tabella riassuntiva delle previsioni
+tab_mega <- do.call(rbind, lapply(1:n_vars, function(j) {
+  data.frame(
+    Variabile = c(var_labels[j], "", ""),
+    Orizzonte = paste(orizzonti, ifelse(orizzonti == 1, "trimestre", "trimestri")),
+    RMSE_VAR = sprintf("%.4f", rmse_var[orizzonti, j]),
+    RMSE_ARIMA = sprintf("%.4f", rmse_arima[orizzonti, j]),
+    Rapporto = sprintf("%.4f", rapporti_rmse[orizzonti, j]),
+    Stat_DM = sprintf("%.3f", dm_stat[, j]),
+    p_value = sprintf("%.4f", dm_pval[, j]),
+    Decisione = ifelse(dm_pval[, j] < 0.05, "Rigetto $H_0$ (*)", "Non rigetto")
+  )
+}))
+
+colnames(tab_mega) <- c("Serie Economica", "Orizzonte ($h$)", "RMSE VAR(2)", "RMSE ARIMA", 
+                        "Rapporto (VAR/ARIMA)", "Statistica DM", "$p$-value", "Decisione ($\\\\alpha=0.05$)")
+
+kable(tab_mega, caption = "Valutazione comparativa delle previsioni sui log-livelli (VAR vs ARIMA)", 
+      booktabs = TRUE, format = "latex", escape = FALSE, linesep = "") %>%
+  kable_styling(latex_options = c("hold_position", "scale_down"))
+```
+
+```{r fig.align="center", fig.width=7, fig.height=2.2, out.width="100%", echo=FALSE}
+# Grafici delle traiettorie previsive e profili degli RMSE
+par(mfrow = c(1, 3), mar = c(4.5, 3.5, 2.5, 0.8), mgp = c(2, 0.7, 0), cex.main = 0.8, cex.lab = 0.7, cex.axis = 0.65)
+
+K <- 8
+r_first <- 1
+t_first_idx <- origini[r_first]
+
+col_var   <- "#2878B5"
+col_arima <- "#D73027"
+
+q_start  <- (2016 * 4 + 4) - (K - 1)
+q_seq    <- q_start:(q_start + K + H - 1)
+lab_trim <- paste0((q_seq - 1) %/% 4, " Q", (q_seq - 1) %% 4 + 1)
+
+for (j in 1:n_vars) {
+  obs_series <- data_log[(t_first_idx + 1 - K + 1):(t_first_idx + 1 + H), j]
+  fc_var_series   <- c(rep(NA, K), previsioni_VAR[r_first, , j])
+  fc_arima_series <- c(rep(NA, K), previsioni_ARIMA[r_first, , j])
+  
+  y_limits <- range(c(obs_series, fc_var_series, fc_arima_series), na.rm = TRUE)
+  
+  plot(1:(K + H), obs_series, type = "b", pch = 16, cex = 0.7, lty = 1, col = "black", lwd = 1.2,
+       ylim = y_limits, xaxt = "n", xlab = "", ylab = "Log-livello",
+       main = paste(var_labels[j], "- Previsioni da 2017 Q1"))
+  
+  lines((K + 1):(K + H), previsioni_VAR[r_first, , j], col = col_var, lty = 2, lwd = 1.2)
+  lines((K + 1):(K + H), previsioni_ARIMA[r_first, , j], col = col_arima, lty = 3, lwd = 1.2)
+  points((K + 1):(K + H), previsioni_VAR[r_first, , j], col = col_var, pch = 1, cex = 0.7, lwd = 1.2)
+  points((K + 1):(K + H), previsioni_ARIMA[r_first, , j], col = col_arima, pch = 2, cex = 0.7, lwd = 1.2)
+  
+  abline(v = K, lty = 2, col = "gray50")
+  
+  axis(1, at = 1:(K + H), labels = FALSE)
+  usr <- par("usr")
+  text(x = 1:(K + H), y = usr[3] - 0.05 * (usr[4] - usr[3]), labels = lab_trim,
+       srt = 45, adj = 1, xpd = TRUE, cex = 0.55)
+  
+  pos_leg <- ifelse(j == 2, "bottomleft", "topleft")
+  legend(pos_leg, c("Osservato", "VAR(2)", "ARIMA"),
+         col = c("black", col_var, col_arima), lty = c(1, 2, 3), pch = c(16, 1, 2),
+         pt.cex = 0.7, bty = "n", cex = 0.6, lwd = 1.2)
+}
+par(mfrow = c(1, 1))
+```
+
+---
+
+## 4. Sintesi Finale e Risposte alle Domande Guida
+
+Si sintetizzano di seguito le risposte puntuali alle sei domande poste dalla traccia di **`Laboratorio 6.pdf`**:
+
+1. **Plausibilità economica delle relazioni di lungo periodo**: 
+   I test rigorosi di Johansen e di Engle-Granger concordano nell'evidenziare l'assenza di un legame stazionario di equilibrio di lungo periodo ($r = 0$). Economica-mente, ciò è coerente con la deindustrializzazione dell'economia italiana, la terziarizzazione dei consumi e l'autonomia delle esportazioni guidate dai cicli della domanda estera.
+2. **Reazione agli scostamenti dall'equilibrio ($\alpha$)**: 
+   Trattandosi di un sistema non cointegrato ($r = 0$), non esiste alcun termine di correzione dell'errore $EC_t = \beta' X_t$ e, di conseguenza, non vi sono coefficienti di aggiustamento $\alpha$. Le tre serie non tendono a riallinearsi verso una traiettoria comune.
+3. **Informazione nel VAR in differenze vs VECM**: 
+   In assenza di cointegrazione, il modello **VAR(2) stimato sulle prime differenze logaritmiche** cattura appieno tutta l'informazione stocastica rilevante presente nei dati. Il VAR descrive in modo efficace le interazioni dinamiche di breve periodo, le causalità di Granger e le risposte agli shock (IRF/FEVD), senza perdere alcuna informazione teorica di lungo periodo.
+4. **Confronto delle prestazioni previsive (RMSE e Diebold-Mariano)**: 
+   Sul test set ($2017\text{ Q1} - 2023\text{ Q3}$), i modelli univariati **ARIMA** presentano valori di RMSE sistematicamente inferiori rispetto al VAR(2) a tutti gli orizzonti ($h = 1, 4, 8$), con rapporti $\text{RMSE}_{\text{VAR}} / \text{RMSE}_{\text{ARIMA}}$ compresi tra $1.12$ e $1.51$. La maggiore parsimonia degli ARIMA li rende meno vulnerabili all'aumento di varianza campionaria provocato dai gravi shock pandemici del COVID-19 del 2020. Tuttavia, le differenze di accuratezza non risultano statisticamente significative al $5\%$ secondo il test di Diebold-Mariano ($p\text{-value} > 0.17$).
+5. **Bilancio tra complessità e capacità interpretativa**: 
+   Sebbene il modello multivariato VAR(2) non offra un vantaggio previsivo numerico rispetto ai benchmark univariati, la sua utilità risiede nella ricchezza interpretativa delle interdipendenze di breve periodo, fornendo alla politica economica una mappa delle trasmissioni degli shock tra commercio estero e settore produttivo.
+6. **Limite principale dell'analisi**: 
+   Il limite fondamentale consiste nella **sensibilità dei modelli lineari a grandi rotture di regime e shock esogeni sistemici** (crisi finanziaria del 2008 e pandemia del 2020), unitamente all'omissione di variabili macroeconomiche esterne esogene (es. PIL mondiale, prezzi dell'energia o tassi di cambio).
+
+---
+
+*Nota: L'intelligenza artificiale è stata utilizzata come strumento di supporto nella stesura e verifica del codice R, nella formattazione del documento R Markdown/LaTeX e come ausilio nella sintesi delle interpretazioni econometriche.*

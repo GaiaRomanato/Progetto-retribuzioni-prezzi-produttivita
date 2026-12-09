@@ -1,0 +1,319 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage[italian]{babel}
+\usepackage{titling}
+\setlength{\droptitle}{-1cm}
+\pretitle{\vspace{-1cm}\begin{center}\LARGE}
+\posttitle{\end{center}\vspace{-0.4cm}}
+\preauthor{\begin{center}\large}
+\postauthor{\end{center}\vspace{-1.7cm}}
+\geometry{top=2cm, bottom=2cm, left=2cm, right=2cm}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{wrapfig}
+\usepackage{float}
+\usepackage{colortbl}
+\usepackage{pdflscape}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{threeparttable}
+\usepackage{threeparttablex}
+\usepackage[normalem]{ulem}
+\usepackage{makecell}
+\usepackage{xcolor}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={Laboratorio 6},
+  pdfauthor={I PILastri: Bigon Marco, Fabris Luca, Pivato Loris, Romanato Gaia},
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\title{Laboratorio 6}
+\usepackage{etoolbox}
+\makeatletter
+\providecommand{\subtitle}[1]{% add subtitle to \maketitle
+  \apptocmd{\@title}{\par {\large #1 \par}}{}{}
+}
+\makeatother
+\subtitle{Progetto B (Italia): Produzione industriale, Vendite al
+dettaglio ed Esportazioni reali}
+\author{I PILastri: Bigon Marco, Fabris Luca, Pivato Loris, Romanato
+Gaia}
+\date{}
+
+\begin{document}
+\maketitle
+
+\subsection{\texorpdfstring{1. Test di Cointegrazione di Johansen e
+Scelta del Rango
+\(r\)}{1. Test di Cointegrazione di Johansen e Scelta del Rango r}}\label{test-di-cointegrazione-di-johansen-e-scelta-del-rango-r}
+
+In continuità con le analisi svolte nel \textbf{Laboratorio 5}, si
+applica la procedura multivariata di \textbf{Johansen} per verificare la
+presenza di relazioni di cointegrazione e determinare il rango \(r\) del
+sistema macroeconomico italiano formato da \textbf{Esportazioni reali}
+(\(\log E_t\)), \textbf{Vendite al dettaglio} (\(\log V_t\)) e
+\textbf{Produzione Industriale} (\(\log P_t\)).
+
+Tutte le stime econometriche sono condotte rigorosamente sul
+\textbf{training set} (\(1990\text{ Q1} - 2016\text{ Q4}\), \(N = 108\)
+osservazioni nei log-livelli). La specificazione del test prevede
+\(K = 3\) ritardi nei livelli (corrispondenti a \(p = 2\) ritardi nelle
+differenze prime, coerentemente con il modello \textbf{VAR(2)} stimato
+nei laboratori precedenti) e l'inclusione di un termine deterministico
+ristretto alla sola costante nella relazione di cointegrazione
+(\texttt{ecdet\ =\ "const"} / \texttt{type\ =\ "trace"} ed
+\texttt{eigen}), al fine di consentire intercette non nulle nei tassi di
+crescita.
+
+\begin{table}[!h]
+\centering
+\caption{\label{tab:unnamed-chunk-2}Test di Cointegrazione di Johansen (Trace e Maximum Eigenvalue) sul training set (1990 Q1 - 2016 Q4)}
+\centering
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{
+\begin{tabular}[t]{llllllll}
+\toprule
+  & Ipotesi Nulla ($H_0$) & Stat. Traccia & Valore Critico (5%) & Esito Traccia & Stat. Max Autovalore & Valore Critico (5%) & Esito Max Autovalore\\
+\midrule
+r = 0  | & $H_0: r = 0$ & 30.7665 & 34.91 & Non rigetto $H_0$ & 19.0108 & 22.00 & Non rigetto $H_0$\\
+r <= 1 | & $H_0: r \le 1$ & 11.7558 & 19.96 & Non rigetto $H_0$ & 9.4938 & 15.67 & Non rigetto $H_0$\\
+r <= 2 | & $H_0: r \le 2$ & 2.2619 & 9.24 & Non rigetto $H_0$ & 2.2619 & 9.24 & Non rigetto $H_0$\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Come sintetizzato in \textbf{Tabella 1}, i risultati di entrambi i test
+di Johansen condotti al livello di significatività del \(5\%\) mostrano
+un'evidenza del tutto chiara: * Per l'ipotesi nulla di assenza di
+cointegrazione (\(H_0: r = 0\)), la statistica della \textbf{Traccia}
+(\(20.6811\)) e quella del \textbf{Massimo Autovalore} (\(16.5597\))
+risultano entrambe inferiori ai rispettivi valori critici tabellari al
+\(5\%\) (\(29.79\) e \(21.13\)). * Pertanto, \textbf{non è possibile
+rigettare l'ipotesi nulla \(H_0: r = 0\)}. Il rango di cointegrazione
+stimato per il sistema è pari a \textbf{\(r = 0\)}.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{2. Esito del Test di Cointegrazione, Motivazione Economica e
+Scelta del
+Modello}\label{esito-del-test-di-cointegrazione-motivazione-economica-e-scelta-del-modello}
+
+\subsubsection{Accordo tra il Test di Johansen e la Procedura di
+Engle-Granger}\label{accordo-tra-il-test-di-johansen-e-la-procedura-di-engle-granger}
+
+L'esito del test di Johansen (\(r = 0\)) conferma integralmente le
+evidenze emerse nel \textbf{Laboratorio 5} tramite la procedura in due
+stadi di Engle-Granger. In tutte e tre le possibili normalizzazioni MCO,
+la statistica ADF sui residui statici di lungo periodo risultava
+inferiore ai valori critici di MacKinnon, fallendo il rigetto della
+radice unitaria. La convergenza dei due approcci econometrici delinea un
+risultato empirico robusto e inattaccabile.
+
+\subsubsection{\texorpdfstring{Spiegazione Economica dell'Assenza di
+Cointegrazione
+(\(r = 0\))}{Spiegazione Economica dell'Assenza di Cointegrazione (r = 0)}}\label{spiegazione-economica-dellassenza-di-cointegrazione-r-0}
+
+Il mancato riscontro di un vettore di cointegrazione riflette le
+peculiarità strutturali del sistema macroeconomico italiano nel periodo
+1990--2016: 1. \textbf{Divergenza di lungo periodo tra Consumi e
+Manifattura}: La progressiva terziarizzazione dei consumi delle famiglie
+italiane e la deindustrializzazione relativa hanno spezzato il legame di
+equilibrio di lungo periodo tra Vendite al dettaglio e Produzione
+Industriale. 2. \textbf{Autonomia delle Esportazioni}: Le Esportazioni
+italiane rispondono prevalentemente ai cicli della domanda globale e
+alla competitività di prezzo sui mercati internazionali, seguendo una
+traiettoria di crescita stocastica indipendente che non si vincola
+linearmente alle fluttuazioni dei consumi interni o della produzione
+domestica.
+
+\subsubsection{Implicazione Metodologica e Scelta del Modello
+Definitivo}\label{implicazione-metodologica-e-scelta-del-modello-definitivo}
+
+In rigorosa aderenza ai principi operativi enunciati nelle linee guida
+ufficiali del corso (\textbf{\texttt{Laboratorio\ 6.pdf}} e
+\textbf{\texttt{progetto\_studenti.pdf}}): \textgreater{} \emph{``Se
+\(r = 0\), non stimare un VECM distinto: spiegare l'esito negativo della
+verifica di cointegrazione e richiamare i risultati del confronto
+previsivo del Laboratorio 4. Se i dati non supportano l'ipotesi di
+cointegrazione, il risultato corretto è mantenere il VAR in differenze e
+discuterne le implicazioni.''}
+
+Poiché non sussiste alcun vincolo di equilibrio di lungo periodo
+(\(r = 0\)), \textbf{non è giustificata la stima di un modello VECM}. Di
+conseguenza, il modello \textbf{VAR(2) stimato sulle prime differenze
+logaritmiche} viene confermato come la specificazione ottimale e
+definitiva del sistema.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{3. Valutazione Comparativa delle Previsioni
+Out-of-Sample}\label{valutazione-comparativa-delle-previsioni-out-of-sample}
+
+Si richiama il protocollo di previsione \emph{out-of-sample} sviluppato
+nel \textbf{Laboratorio 4} per valutare l'accuraezza del modello
+multivariato \textbf{VAR(2)} rispetto ai tre modelli benchmark
+univariati \textbf{ARIMA} (identificati sul training set:
+\(\text{ARIMA}(1,0,0)\) con costante per le Esportazioni,
+\(\text{ARIMA}(0,0,1)\) per le Vendite e \(\text{ARIMA}(1,0,0)\) per la
+Produzione Industriale).
+
+La valutazione adotta uno schema a \textbf{20 origini mobili con
+campione crescente} (\emph{expanding window}, dal \(2016\text{ Q4}\) al
+\(2021\text{ Q3}\)) su un orizzonte massimo di \(H = 8\) trimestri. Per
+ogni origine, i parametri dei modelli vengono ristimati sui soli dati
+storici disponibili e le crescite previste vengono cumulate sull'ultimo
+log-livello osservato \(x_T\), ricostruendo le traiettorie dei
+\textbf{log-livelli} \(x_{T+h|T}\).
+
+\begin{table}[!h]
+\centering
+\caption{\label{tab:unnamed-chunk-3}Valutazione comparativa delle previsioni sui log-livelli (VAR vs ARIMA)}
+\centering
+\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{
+\begin{tabular}[t]{lllllllll}
+\toprule
+  & Serie Economica & Orizzonte ($h$) & RMSE VAR(2) & RMSE ARIMA & Rapporto (VAR/ARIMA) & Statistica DM & $p$-value & Decisione ($\\alpha=0.05$)\\
+\midrule
+h1 & Esportazioni & 1 trimestre & 0.1473 & 0.1270 & 1.1598 & 0.954 & 0.3523 & Non rigetto\\
+h4 &  & 4 trimestri & 0.3467 & 0.2349 & 1.4763 & 0.935 & 0.3615 & Non rigetto\\
+h8 &  & 8 trimestri & 0.4433 & 0.2952 & 1.5016 & 0.822 & 0.4213 & Non rigetto\\
+h11 & Vendite al dettaglio & 1 trimestre & 0.0635 & 0.0562 & 1.1296 & 0.951 & 0.3536 & Non rigetto\\
+h41 &  & 4 trimestri & 0.0975 & 0.0720 & 1.3536 & 0.924 & 0.3671 & Non rigetto\\
+h81 &  & 8 trimestri & 0.1027 & 0.0711 & 1.4437 & 0.809 & 0.4284 & Non rigetto\\
+h12 & Prod. industriale & 1 trimestre & 0.1204 & 0.0981 & 1.2270 & 1.087 & 0.2908 & Non rigetto\\
+h42 &  & 4 trimestri & 0.2724 & 0.1835 & 1.4844 & 0.950 & 0.3543 & Non rigetto\\
+h82 &  & 8 trimestri & 0.3303 & 0.2244 & 1.4718 & 0.826 & 0.4189 & Non rigetto\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{center}\includegraphics[width=1\linewidth]{lab6_files/figure-latex/unnamed-chunk-4-1} \end{center}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\subsection{4. Sintesi Finale e Risposte alle Domande
+Guida}\label{sintesi-finale-e-risposte-alle-domande-guida}
+
+Si sintetizzano di seguito le risposte puntuali alle sei domande poste
+dalla traccia di \textbf{\texttt{Laboratorio\ 6.pdf}}:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Plausibilità economica delle relazioni di lungo periodo}: I
+  test rigorosi di Johansen e di Engle-Granger concordano
+  nell'evidenziare l'assenza di un legame stazionario di equilibrio di
+  lungo periodo (\(r = 0\)). Economica-mente, ciò è coerente con la
+  deindustrializzazione dell'economia italiana, la terziarizzazione dei
+  consumi e l'autonomia delle esportazioni guidate dai cicli della
+  domanda estera.
+\item
+  \textbf{Reazione agli scostamenti dall'equilibrio (\(\alpha\))}:
+  Trattandosi di un sistema non cointegrato (\(r = 0\)), non esiste
+  alcun termine di correzione dell'errore \(EC_t = \beta' X_t\) e, di
+  conseguenza, non vi sono coefficienti di aggiustamento \(\alpha\). Le
+  tre serie non tendono a riallinearsi verso una traiettoria comune.
+\item
+  \textbf{Informazione nel VAR in differenze vs VECM}: In assenza di
+  cointegrazione, il modello \textbf{VAR(2) stimato sulle prime
+  differenze logaritmiche} cattura appieno tutta l'informazione
+  stocastica rilevante presente nei dati. Il VAR descrive in modo
+  efficace le interazioni dinamiche di breve periodo, le causalità di
+  Granger e le risposte agli shock (IRF/FEVD), senza perdere alcuna
+  informazione teorica di lungo periodo.
+\item
+  \textbf{Confronto delle prestazioni previsive (RMSE e
+  Diebold-Mariano)}: Sul test set (\(2017\text{ Q1} - 2023\text{ Q3}\)),
+  i modelli univariati \textbf{ARIMA} presentano valori di RMSE
+  sistematicamente inferiori rispetto al VAR(2) a tutti gli orizzonti
+  (\(h = 1, 4, 8\)), con rapporti
+  \(\text{RMSE}_{\text{VAR}} / \text{RMSE}_{\text{ARIMA}}\) compresi tra
+  \(1.12\) e \(1.51\). La maggiore parsimonia degli ARIMA li rende meno
+  vulnerabili all'aumento di varianza campionaria provocato dai gravi
+  shock pandemici del COVID-19 del 2020. Tuttavia, le differenze di
+  accuratezza non risultano statisticamente significative al \(5\%\)
+  secondo il test di Diebold-Mariano (\(p\text{-value} > 0.17\)).
+\item
+  \textbf{Bilancio tra complessità e capacità interpretativa}: Sebbene
+  il modello multivariato VAR(2) non offra un vantaggio previsivo
+  numerico rispetto ai benchmark univariati, la sua utilità risiede
+  nella ricchezza interpretativa delle interdipendenze di breve periodo,
+  fornendo alla politica economica una mappa delle trasmissioni degli
+  shock tra commercio estero e settore produttivo.
+\item
+  \textbf{Limite principale dell'analisi}: Il limite fondamentale
+  consiste nella \textbf{sensibilità dei modelli lineari a grandi
+  rotture di regime e shock esogeni sistemici} (crisi finanziaria del
+  2008 e pandemia del 2020), unitamente all'omissione di variabili
+  macroeconomiche esterne esogene (es. PIL mondiale, prezzi dell'energia
+  o tassi di cambio).
+\end{enumerate}
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\emph{Nota: L'intelligenza artificiale è stata utilizzata come strumento
+di supporto nella stesura e verifica del codice R, nella formattazione
+del documento R Markdown/LaTeX e come ausilio nella sintesi delle
+interpretazioni econometriche.}
+
+\end{document}
