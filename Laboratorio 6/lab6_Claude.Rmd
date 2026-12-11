@@ -102,7 +102,7 @@ for (i in seq_len(nrow(grid_jo))) {
 det_lab <- c(none = "costante non ristretta", const = "costante ristretta", trend = "trend ristretto")
 tab_grid <- grid_jo %>%
   mutate(cella = sprintf("%d / %d", r_tr, r_ei)) %>%
-  select(ecdet, K, cella) %>%
+  dplyr::select(ecdet, K, cella) %>%
   pivot_wider(names_from = K, values_from = cella) %>%
   mutate(ecdet = det_lab[ecdet])
 colnames(tab_grid) <- c("Termini deterministici", "$K=2$", "$K=3$", "$K=4$")
@@ -116,7 +116,7 @@ La conclusione $r=0$ è stabile con la costante, ristretta o no, e con $K=2,3,4$
 
 ### 2. Lungo e breve periodo con r = 0
 
-Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna combinazione lineare stazionaria delle tre serie, quindi non ci sono relazioni di equilibrio da normalizzare né un termine di correzione dell'errore. Le tre serie sono guidate da $3-r=3$ trend stocastici distinti e possono allontanarsi fra loro senza limite. Come previsto dal punto 1 delle istruzioni, non si stima un VECM distinto: il modello corretto è il VAR(2) in differenze già stimato, che coincide con un VECM con $\Pi=0$, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$) è quella analizzata nei Laboratori 1–3 (causalità di Granger, IRF e FEVD).
+Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna combinazione lineare stazionaria delle tre serie, quindi non ci sono relazioni di equilibrio da normalizzare né un termine di correzione dell'errore. Le tre serie sono guidate da $3-r=3$ trend stocastici distinti e possono allontanarsi fra loro senza limite. Come previsto dal punto 1 delle istruzioni, non si stima un VECM distinto: il modello corretto è il VAR(2) in differenze già stimato, che coincide con un VECM con $\Pi=0$, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$) è quella analizzata nei laboratori precedenti.
 
 ### 3. Diagnostica del VAR in livelli associato
 
@@ -314,7 +314,10 @@ quota_pos <- mean(dev_test > 0); quota_2s <- mean(abs(dev_test) > 2 * s_ect)
 pre_covid <- window(dev_test, end = c(2019, 4))
 ```
 
-Lo scarto oscilla attorno a zero senza un andamento persistente (autocorrelazione al primo ritardo `r f2(ar1_ect)`, contro i residui molto persistenti delle regressioni statiche del Laboratorio 5). I trimestri con gli scarti maggiori nel training sono `r paste(sprintf("%s (%+.3f)", lab_q(top_tab$t), top_tab$dev), collapse = ", ")`; quelli oltre due deviazioni standard sono `r paste(lab_q(fuori2s), collapse = ", ")`. Gli scarti negativi del 1993–1995 (produzione più bassa di quanto indicato da esportazioni e vendite) coincidono con l'uscita della lira dallo SME (settembre 1992), la forte svalutazione e la recessione del 1993: le esportazioni crescevano rapidamente mentre la domanda interna era debole. Gli scarti di segno alterno del 1990–91 cadono a inizio campione, durante il rallentamento legato alla guerra del Golfo; lo scarto positivo del 1999 segue il calo delle esportazioni del 1998, dopo le crisi asiatica e russa; quello del 2008 cade all'inizio della Grande Recessione, quando le esportazioni hanno iniziato a calare (2008 Q2) prima della produzione. Questi eventi aiutano a leggere gli scostamenti ma non ne sono una spiegazione dimostrata. Nel test set, con i coefficienti del training, lo scarto massimo è `r sprintf("%+.3f", test_min)` in `r lab_q(t_test_min)`, durante la pandemia, ben oltre l'intervallo osservato nel training (Figura 1). Lo scarto però è positivo in tutti i `r length(dev_test)` trimestri del test set e oltre due deviazioni standard nel `r round(100 * quota_2s)`% dei casi, già prima della pandemia (fino a `r f3(max(pre_covid))` nel 2017–2019): fuori dal campione di stima la relazione non si ristabilisce, segno che è poco stabile o che il trend stimato non vale oltre il 2016.
+Lo scarto oscilla attorno a zero senza un andamento persistente (autocorrelazione al primo ritardo `r f2(ar1_ect)`, contro i residui molto persistenti delle regressioni statiche del Laboratorio 5). I trimestri con gli scarti maggiori nel training sono `r paste(sprintf("%s (%+.3f)", lab_q(top_tab$t), top_tab$dev), collapse = ", ")`; quelli oltre due deviazioni standard sono `r paste(lab_q(fuori2s), collapse = ", ")`.  Si può notare ad esempio che quello del 2008 cade all'inizio della crisi dei subprime, quando le esportazioni hanno iniziato a calare (2008 Q2) prima della produzione. Questo e altri possibili eventi aiutano a leggere gli scostamenti ma non ne sono una spiegazione dimostrata. Nel test set, con i coefficienti del training, lo scarto massimo è `r sprintf("%+.3f", test_min)` in `r lab_q(t_test_min)`, durante la pandemia, ben oltre l'intervallo osservato nel training (Figura 1). Lo scarto però è positivo in tutti i `r length(dev_test)` trimestri del test set e oltre due deviazioni standard nel `r round(100 * quota_2s)`% dei casi, già prima della pandemia (fino a `r f3(max(pre_covid))` nel 2017–2019): fuori dal campione di stima la relazione non si ristabilisce, segno che è poco stabile o che il trend stimato non vale oltre il 2016.
+
+<!-- Gli scarti negativi del 1993–1995 (produzione più bassa di quanto indicato da esportazioni e vendite) coincidono con l'uscita della lira dallo SME (settembre 1992), la forte svalutazione e la recessione del 1993: le esportazioni crescevano rapidamente mentre la domanda interna era debole. Gli scarti di segno alterno del 1990–91 cadono a inizio campione, durante il rallentamento legato alla guerra del Golfo; lo scarto positivo del 1999 segue il calo delle esportazioni del 1998, dopo le crisi asiatica e russa; 
+EVITEREI, DIFFICILI DA SAPERE QUESTE -->
 
 ```{r}
 # Coefficienti di aggiustamento (normalizzazione sulla produzione) e dinamica di breve periodo
