@@ -51,11 +51,7 @@ f4 <- function(x) sprintf("%.4f", x)
 lab_q <- function(t) paste0(floor(t + 1e-6), " Q", round((t - floor(t + 1e-6)) * 4) + 1)
 ```
 
- esiste una relazione di lungo periodo tra le serie? Quali variabili correggono gli scostamenti e il VECM
-migliora l’interpretazione o la previsione?
-
-
-Si analizzano le serie storiche riguardanti le Esportazioni reali, Vendite al dettaglio e Produzione industriale dell'Italia, trimestrali e destagionalizzate, in log-livelli $x_t=\log y_t$. È di interesse individuare relazioni di lungo periodo fra le tre serie, quali variabili correggano eventuali scostamenti e se un VECM migliori l'interpretazione o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA del Laboratorio 4.
+Si analizzano le serie storiche riguardanti le Esportazioni reali, Vendite al dettaglio e Produzione industriale dell'Italia, a frequenza trimestrale in log-livelli e log-differenze prime. È di interesse individuare relazioni di lungo periodo fra le tre serie, quali variabili correggano eventuali scostamenti e se un VECM migliori l'interpretazione o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA del Laboratorio 4.
 
 ### 1. Scelta del modello e rango di cointegrazione
 
