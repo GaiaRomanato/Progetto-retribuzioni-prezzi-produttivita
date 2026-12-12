@@ -51,17 +51,20 @@ f4 <- function(x) sprintf("%.4f", x)
 lab_q <- function(t) paste0(floor(t + 1e-6), " Q", round((t - floor(t + 1e-6)) * 4) + 1)
 ```
 
-### Paese, terna e domanda
+ esiste una relazione di lungo periodo tra le serie? Quali variabili correggono gli scostamenti e il VECM
+migliora l’interpretazione o la previsione?
 
-Il progetto riguarda l'Italia (terna B): **Esportazioni reali**, **Vendite al dettaglio** e **Produzione industriale**, trimestrali e destagionalizzate, in log-livelli $x_t=\log y_t$. La suddivisione è la stessa dei laboratori precedenti: training set 1990 Q1–2016 Q4 (108 osservazioni), test set 2017 Q1–2023 Q3 (27). La domanda del laboratorio è se esista una relazione di lungo periodo fra le tre serie, quali variabili correggano gli scostamenti e se un VECM migliori l'interpretazione o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA del Laboratorio 4.
+
+Si analizzano le serie storiche riguardanti le Esportazioni reali, Vendite al dettaglio e Produzione industriale dell'Italia, trimestrali e destagionalizzate, in log-livelli $x_t=\log y_t$. È di interesse individuare relazioni di lungo periodo fra le tre serie, quali variabili correggano eventuali scostamenti e se un VECM migliori l'interpretazione o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA del Laboratorio 4.
 
 ### 1. Scelta del modello e rango di cointegrazione
 
-Nel Laboratorio 5 le tre serie sono risultate plausibilmente $I(1)$ (ADF e KPSS) e il test di Engle–Granger non ha trovato cointegrazione con nessuna delle tre normalizzazioni. Poiché la procedura di Engle–Granger stima al più una relazione e non fornisce il rango, il rango $r$ viene qui verificato con il test di Johansen sui log-livelli del training set, partendo dal VECM
-$$\Delta X_t=\alpha\,(\beta' X_{t-1}+\rho' D^r_t)+\sum_{j=1}^{k-1}\Gamma_j\,\Delta X_{t-j}+d_t+\varepsilon_t .$$
+Nel Laboratorio 5 le tre serie sono risultate plausibilmente $I(1)$ secondo i test ADF e KPSS, ma il test di Engle–Granger non ha trovato cointegrazione con nessuna delle tre normalizzazioni. Poiché tale procedura stima al più una relazione e non fornisce il rango, il rango $r$ viene qui verificato con il test di Johansen sui log-livelli del training set, stimando il VECM
+$$\Delta X_t=\alpha\,(\beta' X_{t-1}+\rho' D^r_t)+\sum_{j=1}^{K-1}\Gamma_j\,\Delta X_{t-j}+d_t+\varepsilon_t .$$
+Per effettuare il test vengono effettuate le seguenti considerazioni:
 
-- **Ritardi**: il VAR(2) sulle differenze scelto con l'AIC nel Laboratorio 1 corrisponde a un VAR in livelli con $k=3$ ritardi, quindi si usa $K=3$ in `ca.jo()` (due ritardi delle differenze, $\Gamma_1,\Gamma_2$).
-- **Termini deterministici**: si sceglie la costante non ristretta ($D^r_t$ assente, $d_t=\mu$; `ecdet = "none"`). È la specificazione coerente con il VAR(2) in differenze con costante dei laboratori precedenti: ammette una deriva nei trend stocastici (le esportazioni crescono nel tempo) ma nessun trend nelle relazioni di equilibrio.
+- **Ritardi**: il VAR(2) sulle differenze scelto nel Laboratorio 1 corrisponde a un VAR in livelli con 3 ritardi, quindi si usa $K=3$, equivalente a due ritardi delle differenze, $\Gamma_1,\Gamma_2$.
+- **Termini deterministici**: si sceglie la sola costante non ristretta ($D^r_t$ assente, $d_t=\mu$). Si esclude la presenza di un trend in base alla natura delle serie esaminate, la quale non suggerisce che l'equilibrio di lungo periodo tra di esse possa evolvere nel tempo. Non si restringe la costante così da permettere una deriva nei trend stocastici (in quanto solo le esportazioni crescono nel tempo). Queste scelte risultano coerenti con la specificazione VAR(2) stimata nelle analisi precedenti, che include una costante nelle equazioni. Infatti, riscrivendo il VAR(2) in livelli nella sua rappresentazione VECM, la costante rimane esterna al termine di cointegrazione.
 
 ```{r}
 # Test di Johansen (traccia e autovalore massimo) con la specificazione scelta
@@ -87,7 +90,8 @@ kable(tab_jo, caption = "Test di Johansen sui log-livelli (training set, $K=3$, 
   kable_styling(latex_options = c("hold_position"), font_size = 9)
 ```
 
-Entrambi i test non rifiutano già $H_0: r=0$ (traccia `r f2(rev(jo_tr@teststat)[1])` contro `r f2(rev(jo_tr@cval[, "5pct"])[1])`, autovalore massimo `r f2(rev(jo_ei@teststat)[1])` contro `r f2(rev(jo_ei@cval[, "5pct"])[1])`): il rango scelto è **r = `r r_trace`**, in accordo con l'esito di Engle–Granger del Laboratorio 5.
+Entrambi i test non rifiutano $H_0: r=0$ con statistiche test molto inferiori rispetto ai valori critici di rifiuto (traccia `r f2(rev(jo_tr@teststat)[1])` contro `r f2(rev(jo_tr@cval[, "5pct"])[1])`, autovalore massimo `r f2(rev(jo_ei@teststat)[1])` contro `r f2(rev(jo_ei@cval[, "5pct"])[1])`, $\alpha=5\%$): il rango di cointegrazione scelto è **r = `r r_trace`**, in accordo con l'esito di Engle–Granger del Laboratorio 5.
+Nonostante la forte evidenza per questo risultato si effettua comunque un'analisi di sensibilità del rango al variare dei ritardi e delle componenti deterministiche scelte, così da assicurare che la conclusione tratta non dipenda da scelte arbitrarie.
 
 ```{r}
 # Sensibilità del rango a ritardi e termini deterministici
@@ -112,15 +116,15 @@ kable(tab_grid, caption = "Rango scelto al 5\\% (traccia / autovalore massimo) a
 g_tr3 <- grid_jo[grid_jo$K == 3 & grid_jo$ecdet == "trend", ]
 ```
 
-La conclusione $r=0$ è stabile con la costante, ristretta o no, e con $K=2,3,4$. L'unica eccezione è il trend ristretto nella relazione di cointegrazione: con $K=3$ entrambi i test indicano $r=1$ (traccia `r f2(g_tr3$tr0)` contro `r f2(g_tr3$cv0)`), mentre con $K=2$ e $K=4$ il risultato non è confermato da entrambi i test. Un trend nella relazione è difendibile perché le esportazioni crescono mentre vendite e produzione non hanno deriva (Laboratorio 5), ma è una specificazione diversa da quella del VAR in differenze e il risultato è sensibile ai ritardi. Si mantiene quindi $r=0$ come conclusione principale; il VECM con $r=1$ e trend ristretto è stimato e analizzato in **Appendice A** come analisi di sensibilità, seguendo tutti i punti richiesti per il caso $r\ge1$.
+La conclusione $r=0$ è stabile con la costante, ristretta o no, e con $K=2,3,4$. L'unica eccezione è il trend ristretto nella relazione di cointegrazione: con $K=3$ entrambi i test indicano $r=1$ (traccia `r f2(g_tr3$tr0)` contro `r f2(g_tr3$cv0)`), mentre con $K=2$ e $K=4$ il risultato non è confermato da entrambi i test. Un trend nella relazione è difendibile perché le Esportazioni crescono mentre Vendite e Produzione non hanno deriva, ma il risultato è sensibile ai ritardi. Non si hanno quindi evidenze contro la soluzione principale già individuata, cioè $r=0$, ma per completezza dell'analisi di sensibilità si stima e analizza il VECM con $r=1$ e trend ristretto in **Appendice A**.
 
 ### 2. Lungo e breve periodo con r = 0
 
-Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna combinazione lineare stazionaria delle tre serie, quindi non ci sono relazioni di equilibrio da normalizzare né un termine di correzione dell'errore. Le tre serie sono guidate da $3-r=3$ trend stocastici distinti e possono allontanarsi fra loro senza limite. Come previsto dal punto 1 delle istruzioni, non si stima un VECM distinto: il modello corretto è il VAR(2) in differenze già stimato, che coincide con un VECM con $\Pi=0$, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$) è quella analizzata nei laboratori precedenti.
+Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna combinazione lineare stazionaria delle tre serie, quindi non ci sono relazioni di equilibrio da normalizzare né un termine di correzione dell'errore. Le tre serie sono guidate da $3-r=3$ trend stocastici distinti e possono allontanarsi fra loro senza limite. Un VECM con $\Pi=0$ e $K=3$ coincide con un modello VAR(2) in differenze già stimato in precedenza, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$) è quella analizzata nei laboratori precedenti.
 
 ### 3. Diagnostica del VAR in livelli associato
 
-La diagnostica dei residui del VAR(2) in differenze è stata svolta nel Laboratorio 2 (residui non autocorrelati a livello di sistema, ma non normali e con effetti ARCH; autocorrelazione residua al ritardo 4 per la produzione). Qui si controlla la coerenza con il rango: il VAR(2) in differenze equivale a un VAR(3) in livelli con $A_1=I+\Gamma_1$, $A_2=\Gamma_2-\Gamma_1$, $A_3=-\Gamma_2$, la cui matrice compagna deve avere $3-r=3$ autovalori unitari.
+Si riprende la diagnostica dei residui del VAR(2) in differenze, svolta nel Laboratorio 2 (residui non autocorrelati a livello di sistema, ma non normali e con effetti ARCH; autocorrelazione residua al ritardo 4 per la Produzione). Si controlla la coerenza con il rango: il VAR(2) in differenze equivale a un VAR(3) in livelli con $A_1=I+\Gamma_1$, $A_2=\Gamma_2-\Gamma_1$, $A_3=-\Gamma_2$, la cui matrice compagna deve avere $3-r=3$ autovalori unitari.
 
 ```{r}
 # VAR(2) in differenze (Laboratori 1-4) e VAR(3) in livelli associato
@@ -233,7 +237,7 @@ orizzonti <- c(1, 4, 8)
 
 ### 4. Confronto previsivo
 
-Le previsioni e gli errori del Laboratorio 4 sono ricalcolati qui da `dataset.csv` con la stessa procedura: 20 origini da 2016 Q4 a 2021 Q3, campione crescente, ristima dei parametri a ogni origine con ordini fissi (VAR(2) con costante; ARIMA`r paste0("(", apply(ordini_arima, 1, paste, collapse = ","), ")", collapse = ", ")` per esportazioni, vendite e produzione, il primo con media), orizzonte massimo $H=8$ e confronto sui log-livelli. Gli RMSE di VAR e ARIMA ottenuti coincidono con quelli del Laboratorio 4. Con $r=0$ non c'è un VECM distinto; nella tabella si aggiunge comunque, per confronto, il VECM con $r=1$ e trend ristretto dell'Appendice A, ristimato alle stesse origini con $K=3$ e $r=1$ fissi.
+Si riprendono i modelli stimati nel Laboratorio 4 e la metologia di stima: 20 origini da 2016 Q4 a 2021 Q3, campione crescente, ristima dei parametri a ogni origine con ordini fissi (VAR(2) con costante; ARIMA`r paste0("(", apply(ordini_arima, 1, paste, collapse = ","), ")", collapse = ", ")` per Esportazioni, Vendite e Produzione, il primo con media), orizzonte massimo $H=8$ e confronto sui log-livelli. Con $r=0$ non c'è un VECM distinto; per puro scopo illustrativo si aggiunge al confronto il VECM con $r=1$ e trend ristretto presentato all'Appendice A, ristimato alle stesse origini con $K=3$ e $r=1$ fissi.
 
 ```{r}
 tab_rmse <- do.call(rbind, lapply(orizzonti, function(h) {
@@ -250,7 +254,7 @@ kable(tab_rmse, caption = "RMSE delle previsioni sui log-livelli (20 origini, 20
   kable_styling(latex_options = c("hold_position"), font_size = 9)
 ```
 
-```{r include=FALSE}
+```{r include=F}
 best <- apply(rmse[, orizzonti, ], c(2, 3), function(x) modelli[which.min(x)])
 rap_var_ar  <- rmse["VAR", orizzonti, ] / rmse["ARIMA", orizzonti, ]
 rap_vecm_ar <- rmse["VECM", orizzonti, ] / rmse["ARIMA", orizzonti, ]
@@ -259,12 +263,46 @@ rap_vecm_var <- rmse["VECM", orizzonti, ] / rmse["VAR", orizzonti, ]
 t_target <- function(r, h) time(data_log)[origini[r] + 1 + h]
 rmse_no2020 <- apply(errori, c(1, 3, 4), function(e) NA)
 for (m in modelli) for (h in 1:H) for (j in 1:n_vars) {
-  keep <- sapply(1:n_origini, function(r) floor(t_target(r, h) + 1e-6) != 2020)
-  rmse_no2020[m, h, j] <- sqrt(mean(errori[m, keep, h, j]^2))
+  keep <- sapply(1:n_origini, function(r) {
+  !((floor(t_target(r, h) + 1e-6) == 2020) &
+    (round((t_target(r, h) - 2020) * 4 + 1) %in% c(2, 3)))
+})
+rmse_no2020[m, h, j] <- sqrt(mean(errori[m, keep, h, j]^2))
 }
+
+orizzonti_no2020 <- c(1, 4, 8)
+tab_rmse_no2020 <- do.call(rbind, lapply(orizzonti_no2020, function(h) {
+  m <- rmse_no2020[, h, ]
+  cella <- apply(m, 2, function(col) {
+    ifelse(
+      col == min(col, na.rm = TRUE),
+      paste0("\\textbf{", f4(col), "}"),
+      f4(col)
+    )
+  })
+
+  data.frame(
+    Orizzonte = c(paste0("$h=", h, "$"), "", ""),
+    Modello = c("VAR(2) in differenze", "ARIMA univariati", "VECM $r=1$ (App. A)"),
+    cella,
+    check.names = FALSE
+  )
+}))
+
+rownames(tab_rmse_no2020) <- NULL
+colnames(tab_rmse_no2020) <- c("Orizzonte", "Modello",var_labels)
+
+kable(
+  tab_rmse_no2020,
+  caption = "RMSE delle previsioni sui log-livelli escludendo gli errori previsivi relativi al 2020",
+  booktabs = TRUE,  format = "latex",  escape = FALSE,  linesep = c("", "", "\\addlinespace")
+) %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9 )
 ```
 
-`r if (all(best == "ARIMA")) "Per tutte e tre le serie e a tutti gli orizzonti l'RMSE minore è quello dei benchmark ARIMA univariati." else paste0("Il modello con RMSE minore è: ", paste(sapply(1:3, function(k) paste0("h=", orizzonti[k], " ", paste(var_labels, best[k, ], sep = ": ", collapse = ", "))), collapse = "; "), ".")` Il VAR(2) in differenze ha RMSE superiori a quelli degli ARIMA del `r round(100 * (min(rap_var_ar) - 1))`–`r round(100 * (max(rap_var_ar) - 1))`%; il VECM con $r=1$ è praticamente uguale al VAR a $h=1$ (rapporti VECM/VAR fra `r f2(min(rap_vecm_var[1, ]))` e `r f2(max(rap_vecm_var[1, ]))`) ma peggiora agli orizzonti più lunghi (fino a `r f2(max(rap_vecm_var))` volte l'RMSE del VAR a $h=8$), con rapporti rispetto agli ARIMA fra `r f2(min(rap_vecm_ar))` e `r f2(max(rap_vecm_ar))`. A $h=8$ la differenza fra ARIMA e VAR è di circa `r round(100 * (rmse['VAR', 8, 1] - rmse['ARIMA', 8, 1]))` punti percentuali di log-livello per le esportazioni e `r round(100 * (rmse['VAR', 8, 3] - rmse['ARIMA', 8, 3]))` per la produzione: in pratica rilevante, se confermata. Le differenze vanno lette con cautela: gli RMSE sono dominati dagli errori del 2020 (pandemia), che non sono prevedibili da nessun modello; escludendo gli errori che cadono nel 2020 l'RMSE a $h=1$ delle esportazioni scende da `r f3(rmse["VAR", 1, 1])` a `r f3(rmse_no2020["VAR", 1, 1])` per il VAR e da `r f3(rmse["ARIMA", 1, 1])` a `r f3(rmse_no2020["ARIMA", 1, 1])` per l'ARIMA. Nel Laboratorio 4 il test di Diebold–Mariano non aveva rifiutato l'uguale accuratezza di VAR e ARIMA in nessun caso: con 20 origini fortemente sovrapposte le differenze, pur ampie in termini relativi, sono poco precise.
+Per tutte e tre le serie e a tutti gli orizzonti l'RMSE minore è quello dei benchmark ARIMA univariati.
+Il VAR(2) in differenze ha RMSE superiori a quelli degli ARIMA tra il `r round(100 * (min(rap_var_ar) - 1))` e il `r round(100 * (max(rap_var_ar) - 1))`%; il VECM con $r=1$ risulta molto simile al VAR a $h=1$, ma peggiora agli orizzonti più lunghi, sia nei confonti dei VAR che degli ARIMA.
+Si nota che gli RMSE sono dominati dagli errori provocati dalla pandemia COVID del 2020 non prevedibili da alcun modello. Anche escludendo dalla stima i trimestri coinvolti i risultati sono comunque comparabili: il pattern delle differenze tra gli RMSE dei vari modelli (non inclusi nel report) è pressoché invariato, e gli RMSE degli ARIMA sono ancora nettamente i più bassi.
 
 ### Conclusione
 
