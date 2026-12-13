@@ -13,6 +13,9 @@ header-includes:
   - \preauthor{\begin{center}\large}
   - \postauthor{\end{center}\vspace{-1.7cm}}
   - \geometry{top=2cm, bottom=2cm, left=2cm, right=2cm}
+editor_options: 
+  markdown: 
+    wrap: 72
 ---
 
 ```{r setup, include=FALSE}
@@ -51,16 +54,38 @@ f4 <- function(x) sprintf("%.4f", x)
 lab_q <- function(t) paste0(floor(t + 1e-6), " Q", round((t - floor(t + 1e-6)) * 4) + 1)
 ```
 
-Si analizzano le serie storiche riguardanti le Esportazioni reali, Vendite al dettaglio e Produzione industriale dell'Italia, a frequenza trimestrale in log-livelli e log-differenze prime. È di interesse individuare relazioni di lungo periodo fra le tre serie, quali variabili correggano eventuali scostamenti e se un VECM migliori l'interpretazione o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA del Laboratorio 4.
+Si analizzano le serie storiche riguardanti le Esportazioni reali,
+Vendite al dettaglio e Produzione industriale dell'Italia, a frequenza
+trimestrale in log-livelli e log-differenze prime. È di interesse
+individuare relazioni di lungo periodo fra le tre serie, quali variabili
+correggano eventuali scostamenti e se un VECM migliori l'interpretazione
+o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA
+del Laboratorio 4.
 
 ### 1. Scelta del modello e rango di cointegrazione
 
-Nel Laboratorio 5 le tre serie sono risultate plausibilmente $I(1)$ secondo i test ADF e KPSS, ma il test di Engle–Granger non ha trovato cointegrazione con nessuna delle tre normalizzazioni. Poiché tale procedura stima al più una relazione e non fornisce il rango, il rango $r$ viene qui verificato con il test di Johansen sui log-livelli del training set, stimando il VECM
+Nel Laboratorio 5 le tre serie sono risultate plausibilmente $I(1)$
+secondo i test ADF e KPSS, ma il test di Engle–Granger non ha trovato
+cointegrazione con nessuna delle tre normalizzazioni. Poiché tale
+procedura stima al più una relazione e non fornisce il rango, il rango
+$r$ viene qui verificato con il test di Johansen sui log-livelli del
+training set, stimando il VECM
 $$\Delta X_t=\alpha\,(\beta' X_{t-1}+\rho' D^r_t)+\sum_{j=1}^{K-1}\Gamma_j\,\Delta X_{t-j}+d_t+\varepsilon_t .$$
 Per effettuare il test vengono effettuate le seguenti considerazioni:
 
-- **Ritardi**: il VAR(2) sulle differenze scelto nel Laboratorio 1 corrisponde a un VAR in livelli con 3 ritardi, quindi si usa $K=3$, equivalente a due ritardi delle differenze, $\Gamma_1,\Gamma_2$.
-- **Termini deterministici**: si sceglie la sola costante non ristretta ($D^r_t$ assente, $d_t=\mu$). Si esclude la presenza di un trend in base alla natura delle serie esaminate, la quale non suggerisce che l'equilibrio di lungo periodo tra di esse possa evolvere nel tempo. Non si restringe la costante così da permettere una deriva nei trend stocastici (in quanto solo le esportazioni crescono nel tempo). Queste scelte risultano coerenti con la specificazione VAR(2) stimata nelle analisi precedenti, che include una costante nelle equazioni. Infatti, riscrivendo il VAR(2) in livelli nella sua rappresentazione VECM, la costante rimane esterna al termine di cointegrazione.
+- **Ritardi**: il VAR(2) sulle differenze scelto nel Laboratorio 1
+  corrisponde a un VAR in livelli con 3 ritardi, quindi si usa $K=3$,
+  equivalente a due ritardi delle differenze, $\Gamma_1,\Gamma_2$.
+- **Termini deterministici**: si sceglie la sola costante non ristretta
+  ($D^r_t$ assente, $d_t=\mu$). Si esclude la presenza di un trend in
+  base alla natura delle serie esaminate, la quale non suggerisce che
+  l'equilibrio di lungo periodo tra di esse possa evolvere nel tempo.
+  Non si restringe la costante così da permettere una deriva nei trend
+  stocastici (in quanto solo le esportazioni crescono nel tempo). Queste
+  scelte risultano coerenti con la specificazione VAR(2) stimata nelle
+  analisi precedenti, che include una costante nelle equazioni. Infatti,
+  riscrivendo il VAR(2) in livelli nella sua rappresentazione VECM, la
+  costante rimane esterna al termine di cointegrazione.
 
 ```{r}
 # Test di Johansen (traccia e autovalore massimo) con la specificazione scelta
@@ -86,8 +111,17 @@ kable(tab_jo, caption = "Test di Johansen sui log-livelli (training set, $K=3$, 
   kable_styling(latex_options = c("hold_position"), font_size = 9)
 ```
 
-Entrambi i test non rifiutano $H_0: r=0$ con statistiche test molto inferiori rispetto ai valori critici di rifiuto (traccia `r f2(rev(jo_tr@teststat)[1])` contro `r f2(rev(jo_tr@cval[, "5pct"])[1])`, autovalore massimo `r f2(rev(jo_ei@teststat)[1])` contro `r f2(rev(jo_ei@cval[, "5pct"])[1])`, $\alpha=5\%$): il rango di cointegrazione scelto è **r = `r r_trace`**, in accordo con l'esito di Engle–Granger del Laboratorio 5.
-Nonostante la forte evidenza per questo risultato si effettua comunque un'analisi di sensibilità del rango al variare dei ritardi e delle componenti deterministiche scelte, così da assicurare che la conclusione tratta non dipenda da scelte arbitrarie.
+Entrambi i test non rifiutano $H_0: r=0$ con statistiche test molto
+inferiori rispetto ai valori critici di rifiuto (traccia
+`r f2(rev(jo_tr@teststat)[1])` contro
+`r f2(rev(jo_tr@cval[, "5pct"])[1])`, autovalore massimo
+`r f2(rev(jo_ei@teststat)[1])` contro
+`r f2(rev(jo_ei@cval[, "5pct"])[1])`, $\alpha=5\%$): il rango di
+cointegrazione scelto è **r = `r r_trace`**, in accordo con l'esito di
+Engle–Granger del Laboratorio 5. Nonostante la forte evidenza per questo
+risultato si effettua comunque un'analisi di sensibilità del rango al
+variare dei ritardi e delle componenti deterministiche scelte, così da
+assicurare che la conclusione tratta non dipenda da scelte arbitrarie.
 
 ```{r}
 # Sensibilità del rango a ritardi e termini deterministici
@@ -112,15 +146,37 @@ kable(tab_grid, caption = "Rango scelto al 5\\% (traccia / autovalore massimo) a
 g_tr3 <- grid_jo[grid_jo$K == 3 & grid_jo$ecdet == "trend", ]
 ```
 
-La conclusione $r=0$ è stabile con la costante, ristretta o no, e con $K=2,3,4$. L'unica eccezione è il trend ristretto nella relazione di cointegrazione: con $K=3$ entrambi i test indicano $r=1$ (traccia `r f2(g_tr3$tr0)` contro `r f2(g_tr3$cv0)`), mentre con $K=2$ e $K=4$ il risultato non è confermato da entrambi i test. Un trend nella relazione è difendibile perché le Esportazioni crescono mentre Vendite e Produzione non hanno deriva, ma il risultato è sensibile ai ritardi. Non si hanno quindi evidenze contro la soluzione principale già individuata, cioè $r=0$, ma per completezza dell'analisi di sensibilità si stima e analizza il VECM con $r=1$ e trend ristretto in **Appendice A**.
+La conclusione $r=0$ è stabile con la costante, ristretta o no, e con
+$K=2,3,4$. L'unica eccezione è il trend ristretto nella relazione di
+cointegrazione: con $K=3$ entrambi i test indicano $r=1$ (traccia
+`r f2(g_tr3$tr0)` contro `r f2(g_tr3$cv0)`), mentre con $K=2$ e $K=4$ il
+risultato non è confermato da entrambi i test. Un trend nella relazione
+è difendibile perché le Esportazioni crescono mentre Vendite e
+Produzione non hanno deriva, ma il risultato è sensibile ai ritardi. Non
+si hanno quindi evidenze contro la soluzione principale già individuata,
+cioè $r=0$, ma per completezza dell'analisi di sensibilità si stima e
+analizza il VECM con $r=1$ e trend ristretto in **Appendice A**.
 
 ### 2. Lungo e breve periodo con r = 0
 
-Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna combinazione lineare stazionaria delle tre serie, quindi non ci sono relazioni di equilibrio da normalizzare né un termine di correzione dell'errore. Le tre serie sono guidate da $3-r=3$ trend stocastici distinti e possono allontanarsi fra loro senza limite. Un VECM con $\Pi=0$ e $K=3$ coincide con un modello VAR(2) in differenze già stimato in precedenza, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$) è quella analizzata nei laboratori precedenti.
+Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna
+combinazione lineare stazionaria delle tre serie, quindi non ci sono
+relazioni di equilibrio da normalizzare né un termine di correzione
+dell'errore. Le tre serie sono guidate da $3-r=3$ trend stocastici
+distinti e possono allontanarsi fra loro senza limite. Un VECM con
+$\Pi=0$ e $K=3$ coincide con un modello VAR(2) in differenze già stimato
+in precedenza, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$)
+è quella analizzata nei laboratori precedenti.
 
 ### 3. Diagnostica del VAR in livelli associato
 
-Si riprende la diagnostica dei residui del VAR(2) in differenze, svolta nel Laboratorio 2 (residui non autocorrelati a livello di sistema, ma non normali e con effetti ARCH; autocorrelazione residua al ritardo 4 per la Produzione). Si controlla la coerenza con il rango: il VAR(2) in differenze equivale a un VAR(3) in livelli con $A_1=I+\Gamma_1$, $A_2=\Gamma_2-\Gamma_1$, $A_3=-\Gamma_2$, la cui matrice compagna deve avere $3-r=3$ autovalori unitari.
+Si riprende la diagnostica dei residui del VAR(2) in differenze, svolta
+nel Laboratorio 2 (residui non autocorrelati a livello di sistema, ma
+non normali e con effetti ARCH; autocorrelazione residua al ritardo 4
+per la Produzione). Si controlla la coerenza con il rango: il VAR(2) in
+differenze equivale a un VAR(3) in livelli con $A_1=I+\Gamma_1$,
+$A_2=\Gamma_2-\Gamma_1$, $A_3=-\Gamma_2$, la cui matrice compagna deve
+avere $3-r=3$ autovalori unitari.
 
 ```{r}
 # VAR(2) in differenze (Laboratori 1-4) e VAR(3) in livelli associato
@@ -144,7 +200,10 @@ kable(tab_mod, col.names = NULL, booktabs = TRUE, format = "latex", linesep = ""
   kable_styling(latex_options = c("hold_position"), font_size = 9)
 ```
 
-Gli autovalori unitari sono `r n_unit_var` (tolleranza $10^{-6}$), come atteso con $r=0$; gli altri sei coincidono con quelli del VAR(2) in differenze del Laboratorio 2 (massimo `r f3(mod_liv[n_unit_var + 1])`), quindi la parte stazionaria del sistema è stabile.
+Gli autovalori unitari sono `r n_unit_var` (tolleranza $10^{-6}$), come
+atteso con $r=0$; gli altri sei coincidono con quelli del VAR(2) in
+differenze del Laboratorio 2 (massimo `r f3(mod_liv[n_unit_var + 1])`),
+quindi la parte stazionaria del sistema è stabile.
 
 ```{r include=FALSE}
 # ---- Previsioni da origini successive: stessa procedura del Laboratorio 4 ----
@@ -233,7 +292,15 @@ orizzonti <- c(1, 4, 8)
 
 ### 4. Confronto previsivo
 
-Si riprendono i modelli stimati nel Laboratorio 4 e la metologia di stima: 20 origini da 2016 Q4 a 2021 Q3, campione crescente, ristima dei parametri a ogni origine con ordini fissi (VAR(2) con costante; ARIMA`r paste0("(", apply(ordini_arima, 1, paste, collapse = ","), ")", collapse = ", ")` per Esportazioni, Vendite e Produzione, il primo con media), orizzonte massimo $H=8$ e confronto sui log-livelli. Con $r=0$ non c'è un VECM distinto; per puro scopo illustrativo si aggiunge al confronto il VECM con $r=1$ e trend ristretto presentato all'Appendice A, ristimato alle stesse origini con $K=3$ e $r=1$ fissi.
+Si riprendono i modelli stimati nel Laboratorio 4 e la metologia di
+stima: 20 origini da 2016 Q4 a 2021 Q3, campione crescente, ristima dei
+parametri a ogni origine con ordini fissi (VAR(2) con costante;
+ARIMA`r paste0("(", apply(ordini_arima, 1, paste, collapse = ","), ")", collapse = ", ")`
+per Esportazioni, Vendite e Produzione, il primo con media), orizzonte
+massimo $H=8$ e confronto sui log-livelli. Con $r=0$ non c'è un VECM
+distinto; per puro scopo illustrativo si aggiunge al confronto il VECM
+con $r=1$ e trend ristretto presentato all'Appendice A, ristimato alle
+stesse origini con $K=3$ e $r=1$ fissi.
 
 ```{r}
 tab_rmse <- do.call(rbind, lapply(orizzonti, function(h) {
@@ -296,29 +363,112 @@ kable(
   kable_styling(latex_options = c("hold_position"), font_size = 9 )
 ```
 
-Per tutte e tre le serie e a tutti gli orizzonti l'RMSE minore è quello dei benchmark ARIMA univariati.
-Il VAR(2) in differenze ha RMSE superiori a quelli degli ARIMA tra il `r round(100 * (min(rap_var_ar) - 1))` e il `r round(100 * (max(rap_var_ar) - 1))`%; il VECM con $r=1$ risulta molto simile al VAR a $h=1$, ma peggiora agli orizzonti più lunghi, sia nei confonti dei VAR che degli ARIMA.
-Si nota che gli RMSE sono dominati dagli errori provocati dalla pandemia COVID del 2020 non prevedibili da alcun modello. Anche escludendo dalla stima i trimestri coinvolti i risultati sono comunque comparabili: il pattern delle differenze tra gli RMSE dei vari modelli (non inclusi nel report) è pressoché invariato, e gli RMSE degli ARIMA sono ancora nettamente i più bassi.
+Per tutte e tre le serie e a tutti gli orizzonti l'RMSE minore è quello
+dei benchmark ARIMA univariati. Il VAR(2) in differenze ha RMSE
+superiori a quelli degli ARIMA tra il
+`r round(100 * (min(rap_var_ar) - 1))` e il
+`r round(100 * (max(rap_var_ar) - 1))`%; il VECM con $r=1$ risulta molto
+simile al VAR a $h=1$, ma peggiora agli orizzonti più lunghi, sia nei
+confonti dei VAR che degli ARIMA. Si nota che gli RMSE sono dominati
+dagli errori provocati dalla pandemia COVID del 2020 non prevedibili da
+alcun modello. Anche escludendo dalla stima i trimestri coinvolti i
+risultati sono comunque comparabili: il pattern delle differenze tra gli
+RMSE dei vari modelli (non inclusi nel report) è pressoché invariato, e
+gli RMSE degli ARIMA sono ancora nettamente i più bassi.
 
-### Conclusione
+### Conclusioni
 
-- **Relazioni di lungo periodo**: con la specificazione coerente con il VAR in differenze non c'è evidenza di cointegrazione ($r=0$ con Johansen, come con Engle–Granger nel Laboratorio 5), quindi non si interpretano relazioni di equilibrio. Solo con un trend ristretto e $K=3$ si trova $r=1$: in quella relazione (Appendice A) i segni sono plausibili (elasticità positive della produzione a esportazioni e vendite, circa `r f2(-beta_p["esportazioni.l1"])` e `r f2(-beta_p["vendite.l1"])`, con un trend negativo di circa il `r f1(abs(400 * beta_p["trend.l1"]))`% annuo), ma il risultato è fragile: dipende dai ritardi e lo scarto dall'equilibrio resta sempre positivo nel test set.
-- **Aggiustamento**: con $r=0$ nessuna variabile corregge scostamenti da un equilibrio. Nel VECM di sensibilità è la produzione industriale a reagire in modo significativo, mentre esportazioni e vendite non reagiscono in modo significativo (Appendice A).
-- **Informazione assente nel VAR in differenze**: un VAR in differenze ignora il livello raggiunto dalle serie e quindi le eventuali relazioni di equilibrio ($\Pi X_{t-1}$). Con $r=0$ questa informazione non esiste e il VAR in differenze è la specificazione corretta; se ci fosse cointegrazione, il VAR in differenze sarebbe mal specificato perché ometterebbe il termine di correzione.
-- **Confronto previsivo**: i benchmark ARIMA hanno l'RMSE minore per ogni serie e orizzonte; il VECM è quasi identico al VAR(2) in differenze a un passo e peggiore a 4 e 8 trimestri, dove il trend ristretto stimato fino all'origine viene proiettato in avanti. Tutte le differenze sono influenzate dal 2020 e, come nel Laboratorio 4, poco precise.
-- **Complessità**: il VECM non dà alcun vantaggio previsivo, né rispetto ai benchmark né rispetto al VAR in differenze, e la sua capacità interpretativa si basa su una relazione di lungo periodo non robusta; non giustifica quindi la maggiore complessità. Per questa terna il VAR(2) in differenze resta il modello di riferimento per l'analisi della dinamica, e i modelli univariati per la previsione.
-- **Limite principale**: il campione è breve (circa 100 osservazioni) e comprende rotture importanti (crisi del 2008, pandemia nel test set); i test di cointegrazione hanno quindi bassa potenza e il rango dipende dalla scelta dei termini deterministici e dei ritardi.
+- **Relazioni di lungo periodo**: con la specificazione coerente con il
+  VAR in differenze non c'è evidenza di cointegrazione ($r=0$ con
+  Johansen, come con Engle–Granger nel Laboratorio 5), quindi non si
+  interpretano relazioni di equilibrio. Solo con un trend ristretto e
+  $K=3$ si trova $r=1$: in quella relazione (Appendice A) i segni sono
+  plausibili (elasticità positive della produzione a esportazioni e
+  vendite, circa `r f2(-beta_p["esportazioni.l1"])` e
+  `r f2(-beta_p["vendite.l1"])`, con un trend negativo di circa il
+  `r f1(abs(400 * beta_p["trend.l1"]))`% annuo), ma il risultato è
+  fragile: dipende dai ritardi e lo scarto dall'equilibrio resta sempre
+  positivo nel test set. \
+  In ogni caso, l'assenza di un equilibrio di lungo periodo non esclude
+  affatto l'esistenza di forti interazioni dinamiche nel breve e medio
+  periodo. Come dimostrato nel Laboratorio 3:
+
+  1.  **Causalità di Granger**: Le Esportazioni causano in senso di
+      Granger la Produzione Industriale, che a sua volta guida le
+      Vendite al dettaglio.
+
+  2.  **Funzioni di Risposta agli Impulsi (IRF)**: Uno shock positivo
+      alle esportazioni genera un'espansione rapida, marcata e
+      significativa della produzione industriale (con un picco tra il 2°
+      e il 4° trimestre), trasmettendosi poi ai consumi interni.
+
+  3.  **Scomposizione della Varianza (FEVD)**: La domanda estera spiega
+      una quota rilevante della varianza dell'errore di previsione della
+      produzione industriale.
+
+  In sintesi, il sistema economico italiano mostra un forte e robusto
+  accoppiamento ciclico di breve e medio periodo, pur seguendo
+  traiettorie di lungo periodo non vincolate.
+
+- **Aggiustamento**: con $r=0$ nessuna variabile corregge scostamenti da
+  un equilibrio. Nel VECM di sensibilità è la produzione industriale a
+  reagire in modo significativo, mentre esportazioni e vendite non
+  reagiscono in modo significativo (Appendice A).
+
+- **Informazione assente nel VAR in differenze**: un VAR in differenze
+  ignora il livello raggiunto dalle serie e quindi le eventuali
+  relazioni di equilibrio ($\Pi X_{t-1}$). Con $r=0$ questa informazione
+  non esiste e il VAR in differenze è la specificazione corretta; se ci
+  fosse cointegrazione, il VAR in differenze sarebbe mal specificato
+  perché ometterebbe il termine di correzione.
+
+- **Confronto previsivo**: i benchmark ARIMA hanno l'RMSE minore per
+  ogni serie e orizzonte; il VECM è quasi identico al VAR(2) in
+  differenze a un passo e peggiore a 4 e 8 trimestri, dove il trend
+  ristretto stimato fino all'origine viene proiettato in avanti. Tutte
+  le differenze sono influenzate dal 2020 e, come nel Laboratorio 4,
+  poco precise.
+
+- **Complessità**: il VECM non dà alcun vantaggio previsivo, né rispetto
+  ai benchmark né rispetto al VAR in differenze, e la sua capacità
+  interpretativa si basa su una relazione di lungo periodo non robusta;
+  non giustifica quindi la maggiore complessità. Per questa terna il
+  VAR(2) in differenze resta il modello di riferimento per l'analisi
+  della dinamica, e i modelli univariati per la previsione.
+
+- **Limite principale**: il campione è breve (circa 100 osservazioni) e
+  comprende rotture importanti (crisi del 2008, pandemia nel test set);
+  i test di cointegrazione hanno quindi bassa potenza e il rango dipende
+  dalla scelta dei termini deterministici e dei ritardi.
 
 \newpage
 
 ## Appendice A – VECM con r = 1 e trend ristretto (analisi di sensibilità)
 
+**Specificazione.** $K=3$ (due ritardi delle differenze), $r=1$, trend
+lineare ristretto nella relazione di cointegrazione ($D^r_t=t$,
+coefficiente $\rho$) e costante non ristretta ($d_t=\mu$), cioè
+`ecdet = "trend"`. Il test della traccia rifiuta $r=0$
+(`r f2(rev(jo_A@teststat)[1])` contro
+`r f2(rev(jo_A@cval[, "5pct"])[1])` al 5%) e non rifiuta $r\le1$
+(`r f2(rev(jo_A@teststat)[2])` contro
+`r f2(rev(jo_A@cval[, "5pct"])[2])`); il test dell'autovalore massimo dà
+lo stesso rango (`r f2(rev(joE_A@teststat)[1])` contro
+`r f2(rev(joE_A@cval[, "5pct"])[1])`).
 
-**Specificazione.** $K=3$ (due ritardi delle differenze), $r=1$, trend lineare ristretto nella relazione di cointegrazione ($D^r_t=t$, coefficiente $\rho$) e costante non ristretta ($d_t=\mu$), cioè `ecdet = "trend"`. Il test della traccia rifiuta $r=0$ (`r f2(rev(jo_A@teststat)[1])` contro `r f2(rev(jo_A@cval[, "5pct"])[1])` al 5%) e non rifiuta $r\le1$ (`r f2(rev(jo_A@teststat)[2])` contro `r f2(rev(jo_A@cval[, "5pct"])[2])`); il test dell'autovalore massimo dà lo stesso rango (`r f2(rev(joE_A@teststat)[1])` contro `r f2(rev(joE_A@cval[, "5pct"])[1])`).
-
-**Relazione di lungo periodo.** Normalizzando sulla produzione industriale il termine di correzione dell'errore è
+**Relazione di lungo periodo.** Normalizzando sulla produzione
+industriale il termine di correzione dell'errore è
 $$ECT_t = x^{prod}_t `r sprintf("%+.3f", beta_p["esportazioni.l1"])`\,x^{esp}_t `r sprintf("%+.3f", beta_p["vendite.l1"])`\,x^{ven}_t `r sprintf("%+.4f", beta_p["trend.l1"])`\,t ,$$
-cioè, nel lungo periodo, $x^{prod}_t \approx `r f3(-beta_p["esportazioni.l1"])`\,x^{esp}_t + `r f3(-beta_p["vendite.l1"])`\,x^{ven}_t `r sprintf("%+.4f", -beta_p["trend.l1"])`\,t + c$. Le elasticità della produzione a esportazioni e vendite sono positive (circa `r f2(-beta_p["esportazioni.l1"])` e `r f2(-beta_p["vendite.l1"])`) e il trend implica, a parità di domanda estera e interna, un calo della produzione di circa `r f2(abs(400 * beta_p["trend.l1"]))`% l'anno. È un'associazione stimata sui dati, non un effetto causale: `cajorls()` non fornisce errori standard per $\beta$, quindi la precisione di questi coefficienti non è valutata.
+cioè, nel lungo periodo,
+$x^{prod}_t \approx `r f3(-beta_p["esportazioni.l1"])`\,x^{esp}_t + `r f3(-beta_p["vendite.l1"])`\,x^{ven}_t `r sprintf("%+.4f", -beta_p["trend.l1"])`\,t + c$.
+Le elasticità della produzione a esportazioni e vendite sono positive
+(circa `r f2(-beta_p["esportazioni.l1"])` e
+`r f2(-beta_p["vendite.l1"])`) e il trend implica, a parità di domanda
+estera e interna, un calo della produzione di circa
+`r f2(abs(400 * beta_p["trend.l1"]))`% l'anno. È un'associazione stimata
+sui dati, non un effetto causale: `cajorls()` non fornisce errori
+standard per $\beta$, quindi la precisione di questi coefficienti non è
+valutata.
 
 ```{r fig.align="center", fig.width=7.2, fig.height=2.6, out.width="95%", fig.cap="Termine di correzione dell'errore (scarto dalla media del training set) con i coefficienti stimati sul training; la parte grigia è il test set. Linee tratteggiate: $\\pm 2$ deviazioni standard."}
 # ECT su tutto il campione con beta del training (il trend prosegue: t-1 = 0, 1, 2, ...)
@@ -348,10 +498,25 @@ quota_pos <- mean(dev_test > 0); quota_2s <- mean(abs(dev_test) > 2 * s_ect)
 pre_covid <- window(dev_test, end = c(2019, 4))
 ```
 
-Lo scarto oscilla attorno a zero senza un andamento persistente (autocorrelazione al primo ritardo `r f2(ar1_ect)`, contro i residui molto persistenti delle regressioni statiche del Laboratorio 5). I trimestri con gli scarti maggiori nel training sono `r paste(sprintf("%s (%+.3f)", lab_q(top_tab$t), top_tab$dev), collapse = ", ")`; quelli oltre due deviazioni standard sono `r paste(lab_q(fuori2s), collapse = ", ")`.  Si può notare ad esempio che quello del 2008 cade all'inizio della crisi dei subprime, quando le esportazioni hanno iniziato a calare (2008 Q2) prima della produzione. Questo e altri possibili eventi aiutano a leggere gli scostamenti ma non ne sono una spiegazione dimostrata. Nel test set, con i coefficienti del training, lo scarto massimo è `r sprintf("%+.3f", test_min)` in `r lab_q(t_test_min)`, durante la pandemia, ben oltre l'intervallo osservato nel training (Figura 1). Lo scarto però è positivo in tutti i `r length(dev_test)` trimestri del test set e oltre due deviazioni standard nel `r round(100 * quota_2s)`% dei casi, già prima della pandemia (fino a `r f3(max(pre_covid))` nel 2017–2019): fuori dal campione di stima la relazione non si ristabilisce, segno che è poco stabile o che il trend stimato non vale oltre il 2016.
-
-<!-- Gli scarti negativi del 1993–1995 (produzione più bassa di quanto indicato da esportazioni e vendite) coincidono con l'uscita della lira dallo SME (settembre 1992), la forte svalutazione e la recessione del 1993: le esportazioni crescevano rapidamente mentre la domanda interna era debole. Gli scarti di segno alterno del 1990–91 cadono a inizio campione, durante il rallentamento legato alla guerra del Golfo; lo scarto positivo del 1999 segue il calo delle esportazioni del 1998, dopo le crisi asiatica e russa; 
-EVITEREI, DIFFICILI DA SAPERE QUESTE -->
+Lo scarto oscilla attorno a zero senza un andamento persistente
+(autocorrelazione al primo ritardo `r f2(ar1_ect)`, contro i residui
+molto persistenti delle regressioni statiche del Laboratorio 5). I
+trimestri con gli scarti maggiori nel training sono
+`r paste(sprintf("%s (%+.3f)", lab_q(top_tab$t), top_tab$dev), collapse = ", ")`;
+quelli oltre due deviazioni standard sono
+`r paste(lab_q(fuori2s), collapse = ", ")`. Si può notare ad esempio che
+quello del 2008 cade all'inizio della crisi dei subprime, quando le
+esportazioni hanno iniziato a calare (2008 Q2) prima della produzione.
+Questo e altri possibili eventi aiutano a leggere gli scostamenti ma non
+ne sono una spiegazione dimostrata. Nel test set, con i coefficienti del
+training, lo scarto massimo è `r sprintf("%+.3f", test_min)` in
+`r lab_q(t_test_min)`, durante la pandemia, ben oltre l'intervallo
+osservato nel training (Figura 1). Lo scarto però è positivo in tutti i
+`r length(dev_test)` trimestri del test set e oltre due deviazioni
+standard nel `r round(100 * quota_2s)`% dei casi, già prima della
+pandemia (fino a `r f3(max(pre_covid))` nel 2017–2019): fuori dal
+campione di stima la relazione non si ristabilisce, segno che è poco
+stabile o che il trend stimato non vale oltre il 2016.
 
 ```{r}
 # Coefficienti di aggiustamento (normalizzazione sulla produzione) e dinamica di breve periodo
@@ -372,7 +537,28 @@ kable(tab_A, caption = "Coefficienti di aggiustamento $\\alpha$ (relazione norma
   kable_styling(latex_options = c("hold_position", "scale_down"))
 ```
 
-**Aggiustamento.** Con $ECT_t>0$ la produzione è sopra il livello di equilibrio. Il coefficiente della produzione è $\alpha_{prod}=`r f3(alpha_p["prod_industriale"])`$ ($t=`r f2(t_alpha_p["prod_industriale"])`$): la crescita della produzione si riduce e lo squilibrio si chiude; ogni trimestre si corregge circa il `r round(-100 * alpha_p["prod_industriale"])`% dello scarto (emivita di circa `r f2(log(0.5) / log(1 + alpha_p["prod_industriale"]))` trimestri, se reagisse solo la produzione). I coefficienti di esportazioni (`r f3(alpha_p["esportazioni"])`) e vendite (`r f3(alpha_p["vendite"])`) sono positivi, quindi nella direzione che riduce lo squilibrio (le due variabili entrano in $ECT$ con segno negativo), ma non significativi (p-value `r f3(p_alpha["esportazioni"])` e `r f3(p_alpha["vendite"])`): esportazioni e vendite si comportano come variabili debolmente esogene e l'aggiustamento ricade sulla produzione. Questo è distinto dalla **dinamica di breve periodo** descritta da $\Gamma_1,\Gamma_2$: le variazioni passate della produzione e delle esportazioni sono le più significative (la produzione ha una forte persistenza, coefficiente del proprio ritardo pari a `r f3(G_tab[[3]]["prod_industriale.dl1", "Estimate"])`), in linea con la causalità di Granger delle esportazioni verso la produzione vista nel Laboratorio 2.
+**Aggiustamento.** Con $ECT_t>0$ la produzione è sopra il livello di
+equilibrio. Il coefficiente della produzione è
+$\alpha_{prod}=`r f3(alpha_p["prod_industriale"])`$
+($t=`r f2(t_alpha_p["prod_industriale"])`$): la crescita della
+produzione si riduce e lo squilibrio si chiude; ogni trimestre si
+corregge circa il `r round(-100 * alpha_p["prod_industriale"])`% dello
+scarto (emivita di circa
+`r f2(log(0.5) / log(1 + alpha_p["prod_industriale"]))` trimestri, se
+reagisse solo la produzione). I coefficienti di esportazioni
+(`r f3(alpha_p["esportazioni"])`) e vendite (`r f3(alpha_p["vendite"])`)
+sono positivi, quindi nella direzione che riduce lo squilibrio (le due
+variabili entrano in $ECT$ con segno negativo), ma non significativi
+(p-value `r f3(p_alpha["esportazioni"])` e `r f3(p_alpha["vendite"])`):
+esportazioni e vendite si comportano come variabili debolmente esogene e
+l'aggiustamento ricade sulla produzione. Questo è distinto dalla
+**dinamica di breve periodo** descritta da $\Gamma_1,\Gamma_2$: le
+variazioni passate della produzione e delle esportazioni sono le più
+significative (la produzione ha una forte persistenza, coefficiente del
+proprio ritardo pari a
+`r f3(G_tab[[3]]["prod_industriale.dl1", "Estimate"])`), in linea con la
+causalità di Granger delle esportazioni verso la produzione vista nel
+Laboratorio 2.
 
 ```{r}
 # Diagnostica dei residui sulla rappresentazione VAR in livelli del VECM
@@ -404,9 +590,34 @@ mod_vecm <- sort(Mod(eigen(compagna(vecm_var$A))$values), decreasing = TRUE)
 n_unit_vecm <- sum(abs(mod_vecm - 1) < toll)
 ```
 
-**Diagnostica.** A livello di sistema non c'è autocorrelazione residua (p-value `r f3(pt_v$p.value)`) e i test di Ljung–Box non rifiutano per nessuna equazione (p-value fra `r f3(min(unlist(lb_v["p.value", ])))` e `r f3(max(unlist(lb_v["p.value", ])))`): rispetto al VAR(2) in differenze del Laboratorio 2 sparisce l'autocorrelazione residua della produzione (p-value 0.044). Restano invece, come nel Laboratorio 2, effetti ARCH (p-value `r ifelse(arch_v$p.value < 1e-4, "< 0.0001", f4(arch_v$p.value))`) e non normalità dovuta soprattutto alla curtosi: le stime restano consistenti, ma test e intervalli vanno letti con cautela. La matrice compagna del VAR(3) in livelli associato ha `r n_unit_vecm` autovalori unitari (tolleranza $10^{-6}$), pari a $3-r=2$ trend stocastici comuni, e gli altri hanno modulo al massimo `r f3(mod_vecm[n_unit_vecm + 1])`, quindi minore di uno.
+**Diagnostica.** A livello di sistema non c'è autocorrelazione residua
+(p-value `r f3(pt_v$p.value)`) e i test di Ljung–Box non rifiutano per
+nessuna equazione (p-value fra `r f3(min(unlist(lb_v["p.value", ])))` e
+`r f3(max(unlist(lb_v["p.value", ])))`): rispetto al VAR(2) in
+differenze del Laboratorio 2 sparisce l'autocorrelazione residua della
+produzione (p-value 0.044). Restano invece, come nel Laboratorio 2,
+effetti ARCH (p-value
+`r ifelse(arch_v$p.value < 1e-4, "< 0.0001", f4(arch_v$p.value))`) e non
+normalità dovuta soprattutto alla curtosi: le stime restano consistenti,
+ma test e intervalli vanno letti con cautela. La matrice compagna del
+VAR(3) in livelli associato ha `r n_unit_vecm` autovalori unitari
+(tolleranza $10^{-6}$), pari a $3-r=2$ trend stocastici comuni, e gli
+altri hanno modulo al massimo `r f3(mod_vecm[n_unit_vecm + 1])`, quindi
+minore di uno.
 
-**Previsioni.** Il VECM è ristimato a ogni origine con $K=3$, $r=1$ e trend ristretto fissi; le previsioni sono calcolate direttamente sui log-livelli con l'equazione del VECM e confrontate in Tabella 4. Rispetto al VAR in differenze l'RMSE del VECM è più basso solo in `r sum(rap_vecm_var < 1)` casi su 9 (a $h=1$, con differenze trascurabili) ed è superiore a quello degli ARIMA in `r sum(rap_vecm_ar > 1)` casi su 9. Il peggioramento agli orizzonti lunghi è coerente con il trend ristretto: il termine $-`r f4(abs(beta_p["trend.l1"]))`\,t$ stimato fino all'origine viene proiettato in avanti, e un errore in questa pendenza si accumula con l'orizzonte; inoltre, come mostra la Figura 1, nel test set il VECM continua a "richiamare" la produzione verso un equilibrio che i dati non raggiungono.
+**Previsioni.** Il VECM è ristimato a ogni origine con $K=3$, $r=1$ e
+trend ristretto fissi; le previsioni sono calcolate direttamente sui
+log-livelli con l'equazione del VECM e confrontate in Tabella 4.
+Rispetto al VAR in differenze l'RMSE del VECM è più basso solo in
+`r sum(rap_vecm_var < 1)` casi su 9 (a $h=1$, con differenze
+trascurabili) ed è superiore a quello degli ARIMA in
+`r sum(rap_vecm_ar > 1)` casi su 9. Il peggioramento agli orizzonti
+lunghi è coerente con il trend ristretto: il termine
+$-`r f4(abs(beta_p["trend.l1"]))`\,t$ stimato fino all'origine viene
+proiettato in avanti, e un errore in questa pendenza si accumula con
+l'orizzonte; inoltre, come mostra la Figura 1, nel test set il VECM
+continua a "richiamare" la produzione verso un equilibrio che i dati non
+raggiungono.
 
 ```{r include=FALSE}
 # Risultati da conservare
@@ -416,4 +627,5 @@ save(jo_tr, jo_ei, grid_jo, var_fit, jo_A, vecm_rls, beta_p, alpha_p, previsioni
 
 ------------------------------------------------------------------------
 
-*Uso dell'IA: supporto nella stesura e verifica del codice R e nella formattazione; i risultati sono stati controllati dal gruppo.*
+*Uso dell'IA: supporto nella stesura e verifica del codice R e nella
+formattazione; i risultati sono stati controllati dal gruppo.*
