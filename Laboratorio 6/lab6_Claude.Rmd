@@ -62,7 +62,7 @@ correggano eventuali scostamenti e se un VECM migliori l'interpretazione
 o la previsione rispetto al VAR(2) in differenze e ai benchmark ARIMA
 del Laboratorio 4.
 
-### 1. Scelta del modello e rango di cointegrazione
+### Scelta del modello e rango di cointegrazione
 
 Nel Laboratorio 5 le tre serie sono risultate plausibilmente $I(1)$
 secondo i test ADF e KPSS, ma il test di Engle–Granger non ha trovato
@@ -155,9 +155,9 @@ risultato non è confermato da entrambi i test. Un trend nella relazione
 Produzione non hanno deriva, ma il risultato è sensibile ai ritardi. Non
 si hanno quindi evidenze contro la soluzione principale già individuata,
 cioè $r=0$, ma per completezza dell'analisi di sensibilità si stima e
-analizza il VECM con $r=1$ e trend ristretto in **Appendice A**.
+analizza il VECM con $r=1$ e trend ristretto nell'Appendice.
 
-### 2. Lungo e breve periodo con r = 0
+### Lungo e breve periodo con r = 0
 
 Con $r=0$ la matrice $\Pi=\alpha\beta'$ è nulla: non esiste alcuna
 combinazione lineare stazionaria delle tre serie, quindi non ci sono
@@ -168,7 +168,7 @@ $\Pi=0$ e $K=3$ coincide con un modello VAR(2) in differenze già stimato
 in precedenza, e la sua dinamica di breve periodo ($\Gamma_1,\Gamma_2$)
 è quella analizzata nei laboratori precedenti.
 
-### 3. Diagnostica del VAR in livelli associato
+### Diagnostica del VAR in livelli associato
 
 Si riprende la diagnostica dei residui del VAR(2) in differenze, svolta
 nel Laboratorio 2 (residui non autocorrelati a livello di sistema, ma
@@ -200,10 +200,10 @@ kable(tab_mod, col.names = NULL, booktabs = TRUE, format = "latex", linesep = ""
   kable_styling(latex_options = c("hold_position"), font_size = 9)
 ```
 
-Gli autovalori unitari sono `r n_unit_var` (tolleranza $10^{-6}$), come
-atteso con $r=0$; gli altri sei coincidono con quelli del VAR(2) in
-differenze del Laboratorio 2 (massimo `r f3(mod_liv[n_unit_var + 1])`),
-quindi la parte stazionaria del sistema è stabile.
+Gli autovalori unitari sono `r n_unit_var`, come atteso con $r=0$. Gli
+altri sei coincidono con quelli del VAR(2) in differenze del Laboratorio
+2 (massimo `r f3(mod_liv[n_unit_var + 1])`), quindi la parte stazionaria
+del sistema è stabile.
 
 ```{r include=FALSE}
 # ---- Previsioni da origini successive: stessa procedura del Laboratorio 4 ----
@@ -290,7 +290,7 @@ rmse <- apply(errori, c(1, 3, 4), function(e) sqrt(mean(e^2)))
 orizzonti <- c(1, 4, 8)
 ```
 
-### 4. Confronto previsivo
+### Confronto previsivo
 
 Si riprendono i modelli stimati nel Laboratorio 4 e la metologia di
 stima: 20 origini da 2016 Q4 a 2021 Q3, campione crescente, ristima dei
@@ -299,7 +299,7 @@ ARIMA`r paste0("(", apply(ordini_arima, 1, paste, collapse = ","), ")", collapse
 per Esportazioni, Vendite e Produzione, il primo con media), orizzonte
 massimo $H=8$ e confronto sui log-livelli. Con $r=0$ non c'è un VECM
 distinto; per puro scopo illustrativo si aggiunge al confronto il VECM
-con $r=1$ e trend ristretto presentato all'Appendice A, ristimato alle
+con $r=1$ e trend ristretto presentato all'Appendice, ristimato alle
 stesse origini con $K=3$ e $r=1$ fissi.
 
 ```{r}
@@ -365,16 +365,11 @@ kable(
 
 Per tutte e tre le serie e a tutti gli orizzonti l'RMSE minore è quello
 dei benchmark ARIMA univariati. Il VAR(2) in differenze ha RMSE
-superiori a quelli degli ARIMA tra il
-`r round(100 * (min(rap_var_ar) - 1))` e il
-`r round(100 * (max(rap_var_ar) - 1))`%; il VECM con $r=1$ risulta molto
-simile al VAR a $h=1$, ma peggiora agli orizzonti più lunghi, sia nei
-confonti dei VAR che degli ARIMA. Si nota che gli RMSE sono dominati
-dagli errori provocati dalla pandemia COVID del 2020 non prevedibili da
-alcun modello. Anche escludendo dalla stima i trimestri coinvolti i
-risultati sono comunque comparabili: il pattern delle differenze tra gli
-RMSE dei vari modelli (non inclusi nel report) è pressoché invariato, e
-gli RMSE degli ARIMA sono ancora nettamente i più bassi.
+superiori a quelli degli ARIMA e il VECM con $r=1$ risulta molto simile
+al VAR a $h=1$, ma peggiora agli orizzonti più lunghi, sia nei confonti
+dei VAR che degli ARIMA. Si nota che gli RMSE sono dominati dagli errori
+provocati dalla pandemia COVID del 2020 non prevedibili da alcun
+modello.
 
 ### Conclusioni
 
@@ -382,16 +377,16 @@ gli RMSE degli ARIMA sono ancora nettamente i più bassi.
   VAR in differenze non c'è evidenza di cointegrazione ($r=0$ con
   Johansen, come con Engle–Granger nel Laboratorio 5), quindi non si
   interpretano relazioni di equilibrio. Solo con un trend ristretto e
-  $K=3$ si trova $r=1$: in quella relazione (Appendice A) i segni sono
+  $K=3$ si trova $r=1$: in quella relazione (Appendice) i segni sono
   plausibili (elasticità positive della produzione a esportazioni e
   vendite, circa `r f2(-beta_p["esportazioni.l1"])` e
   `r f2(-beta_p["vendite.l1"])`, con un trend negativo di circa il
   `r f1(abs(400 * beta_p["trend.l1"]))`% annuo), ma il risultato è
   fragile: dipende dai ritardi e lo scarto dall'equilibrio resta sempre
-  positivo nel test set. \
+  positivo nel test set.\
   In ogni caso, l'assenza di un equilibrio di lungo periodo non esclude
-  affatto l'esistenza di forti interazioni dinamiche nel breve e medio
-  periodo. Come dimostrato nel Laboratorio 3:
+  l'esistenza di forti interazioni dinamiche nel breve e medio periodo.
+  Come dimostrato nel Laboratorio 3:
 
   1.  **Causalità di Granger**: Le Esportazioni causano in senso di
       Granger la Produzione Industriale, che a sua volta guida le
@@ -413,18 +408,18 @@ gli RMSE degli ARIMA sono ancora nettamente i più bassi.
 - **Aggiustamento**: con $r=0$ nessuna variabile corregge scostamenti da
   un equilibrio. Nel VECM di sensibilità è la produzione industriale a
   reagire in modo significativo, mentre esportazioni e vendite non
-  reagiscono in modo significativo (Appendice A).
+  reagiscono in modo significativo (Appendice).
 
 - **Informazione assente nel VAR in differenze**: un VAR in differenze
   ignora il livello raggiunto dalle serie e quindi le eventuali
   relazioni di equilibrio ($\Pi X_{t-1}$). Con $r=0$ questa informazione
-  non esiste e il VAR in differenze è la specificazione corretta; se ci
+  non esiste e il VAR in differenze è la specificazione corretta. Se ci
   fosse cointegrazione, il VAR in differenze sarebbe mal specificato
   perché ometterebbe il termine di correzione.
 
 - **Confronto previsivo**: i benchmark ARIMA hanno l'RMSE minore per
   ogni serie e orizzonte; il VECM è quasi identico al VAR(2) in
-  differenze a un passo e peggiore a 4 e 8 trimestri, dove il trend
+  differenze a un passo e peggiora a 4 e 8 trimestri, dove il trend
   ristretto stimato fino all'origine viene proiettato in avanti. Tutte
   le differenze sono influenzate dal 2020 e, come nel Laboratorio 4,
   poco precise.
@@ -443,13 +438,12 @@ gli RMSE degli ARIMA sono ancora nettamente i più bassi.
 
 \newpage
 
-## Appendice A – VECM con r = 1 e trend ristretto (analisi di sensibilità)
+## Appendice – VECM con r = 1 e trend ristretto (analisi di sensibilità)
 
 **Specificazione.** $K=3$ (due ritardi delle differenze), $r=1$, trend
 lineare ristretto nella relazione di cointegrazione ($D^r_t=t$,
-coefficiente $\rho$) e costante non ristretta ($d_t=\mu$), cioè
-`ecdet = "trend"`. Il test della traccia rifiuta $r=0$
-(`r f2(rev(jo_A@teststat)[1])` contro
+coefficiente $\rho$) e costante non ristretta ($d_t=\mu$). Il test della
+traccia rifiuta $r=0$ (`r f2(rev(jo_A@teststat)[1])` contro
 `r f2(rev(jo_A@cval[, "5pct"])[1])` al 5%) e non rifiuta $r\le1$
 (`r f2(rev(jo_A@teststat)[2])` contro
 `r f2(rev(jo_A@cval[, "5pct"])[2])`); il test dell'autovalore massimo dà
@@ -465,10 +459,7 @@ Le elasticità della produzione a esportazioni e vendite sono positive
 (circa `r f2(-beta_p["esportazioni.l1"])` e
 `r f2(-beta_p["vendite.l1"])`) e il trend implica, a parità di domanda
 estera e interna, un calo della produzione di circa
-`r f2(abs(400 * beta_p["trend.l1"]))`% l'anno. È un'associazione stimata
-sui dati, non un effetto causale: `cajorls()` non fornisce errori
-standard per $\beta$, quindi la precisione di questi coefficienti non è
-valutata.
+`r f2(abs(400 * beta_p["trend.l1"]))`% l'anno.
 
 ```{r fig.align="center", fig.width=7.2, fig.height=2.6, out.width="95%", fig.cap="Termine di correzione dell'errore (scarto dalla media del training set) con i coefficienti stimati sul training; la parte grigia è il test set. Linee tratteggiate: $\\pm 2$ deviazioni standard."}
 # ECT su tutto il campione con beta del training (il trend prosegue: t-1 = 0, 1, 2, ...)
@@ -483,7 +474,7 @@ plot(dev_full, type = "n", xlab = "Anno", ylab = "ECT (scarto dalla media)")
 rect(2017, par("usr")[3], 2024, par("usr")[4], col = "grey92", border = NA)
 lines(dev_full, col = "#238B45", lwd = 1.3)
 abline(h = 0, col = "grey40"); abline(h = c(-2, 2) * s_ect, lty = 2, col = "grey50")
-top <- order(-abs(dev_tr))[1:6]
+top <- order(-abs(dev_tr))[1:7]
 points(time(dev_tr)[top], dev_tr[top], pch = 16, cex = 0.7, col = "#D73027")
 ```
 
@@ -501,22 +492,20 @@ pre_covid <- window(dev_test, end = c(2019, 4))
 Lo scarto oscilla attorno a zero senza un andamento persistente
 (autocorrelazione al primo ritardo `r f2(ar1_ect)`, contro i residui
 molto persistenti delle regressioni statiche del Laboratorio 5). I
-trimestri con gli scarti maggiori nel training sono
-`r paste(sprintf("%s (%+.3f)", lab_q(top_tab$t), top_tab$dev), collapse = ", ")`;
-quelli oltre due deviazioni standard sono
-`r paste(lab_q(fuori2s), collapse = ", ")`. Si può notare ad esempio che
-quello del 2008 cade all'inizio della crisi dei subprime, quando le
-esportazioni hanno iniziato a calare (2008 Q2) prima della produzione.
-Questo e altri possibili eventi aiutano a leggere gli scostamenti ma non
-ne sono una spiegazione dimostrata. Nel test set, con i coefficienti del
-training, lo scarto massimo è `r sprintf("%+.3f", test_min)` in
-`r lab_q(t_test_min)`, durante la pandemia, ben oltre l'intervallo
-osservato nel training (Figura 1). Lo scarto però è positivo in tutti i
-`r length(dev_test)` trimestri del test set e oltre due deviazioni
-standard nel `r round(100 * quota_2s)`% dei casi, già prima della
-pandemia (fino a `r f3(max(pre_covid))` nel 2017–2019): fuori dal
-campione di stima la relazione non si ristabilisce, segno che è poco
-stabile o che il trend stimato non vale oltre il 2016.
+trimestri con gli scarti maggiori nel training sono intorno all'anno
+1995. Inoltre, si può notare un picco nel 2008 che cade all'inizio della
+crisi, quando le esportazioni hanno iniziato a calare (2008 Q2) prima
+della produzione. Questo e altri possibili eventi aiutano a leggere gli
+scostamenti ma non ne sono una spiegazione dimostrata.
+
+Nel test set, con i coefficienti del training, lo scarto massimo è
+`r sprintf("%+.3f", test_min)` in `r lab_q(t_test_min)`, durante la
+pandemia, ben oltre l'intervallo osservato nel training (Figura 1). Lo
+scarto però è positivo in tutti i `r length(dev_test)` trimestri del
+test set e oltre due deviazioni standard nella maggior parte dei casi,
+già prima della pandemia (fino a `r f3(max(pre_covid))` nel 2017–2019):
+fuori dal campione di stima la relazione non si ristabilisce, segno che
+è poco stabile o che il trend stimato non vale oltre il 2016.
 
 ```{r}
 # Coefficienti di aggiustamento (normalizzazione sulla produzione) e dinamica di breve periodo
@@ -543,16 +532,14 @@ $\alpha_{prod}=`r f3(alpha_p["prod_industriale"])`$
 ($t=`r f2(t_alpha_p["prod_industriale"])`$): la crescita della
 produzione si riduce e lo squilibrio si chiude; ogni trimestre si
 corregge circa il `r round(-100 * alpha_p["prod_industriale"])`% dello
-scarto (emivita di circa
-`r f2(log(0.5) / log(1 + alpha_p["prod_industriale"]))` trimestri, se
-reagisse solo la produzione). I coefficienti di esportazioni
-(`r f3(alpha_p["esportazioni"])`) e vendite (`r f3(alpha_p["vendite"])`)
-sono positivi, quindi nella direzione che riduce lo squilibrio (le due
-variabili entrano in $ECT$ con segno negativo), ma non significativi
-(p-value `r f3(p_alpha["esportazioni"])` e `r f3(p_alpha["vendite"])`):
+scarto. I coefficienti di esportazioni (`r f3(alpha_p["esportazioni"])`)
+e vendite (`r f3(alpha_p["vendite"])`) sono positivi, quindi nella
+direzione che riduce lo squilibrio (le due variabili entrano in $ECT$
+con segno negativo), ma non significativi (p-value
+`r f3(p_alpha["esportazioni"])` e `r f3(p_alpha["vendite"])`):
 esportazioni e vendite si comportano come variabili debolmente esogene e
 l'aggiustamento ricade sulla produzione. Questo è distinto dalla
-**dinamica di breve periodo** descritta da $\Gamma_1,\Gamma_2$: le
+dinamica di breve periodo descritta da $\Gamma_1,\Gamma_2$: le
 variazioni passate della produzione e delle esportazioni sono le più
 significative (la produzione ha una forte persistenza, coefficiente del
 proprio ritardo pari a
@@ -600,10 +587,9 @@ effetti ARCH (p-value
 `r ifelse(arch_v$p.value < 1e-4, "< 0.0001", f4(arch_v$p.value))`) e non
 normalità dovuta soprattutto alla curtosi: le stime restano consistenti,
 ma test e intervalli vanno letti con cautela. La matrice compagna del
-VAR(3) in livelli associato ha `r n_unit_vecm` autovalori unitari
-(tolleranza $10^{-6}$), pari a $3-r=2$ trend stocastici comuni, e gli
-altri hanno modulo al massimo `r f3(mod_vecm[n_unit_vecm + 1])`, quindi
-minore di uno.
+VAR(3) in livelli associato ha `r n_unit_vecm` autovalori unitari, pari
+a $3-r=2$ trend stocastici comuni, e gli altri hanno modulo al massimo
+`r f3(mod_vecm[n_unit_vecm + 1])`, quindi minore di uno.
 
 **Previsioni.** Il VECM è ristimato a ogni origine con $K=3$, $r=1$ e
 trend ristretto fissi; le previsioni sono calcolate direttamente sui
